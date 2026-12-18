@@ -10,7 +10,18 @@ SPINNER_TICK_SECONDS = 0.25
 CLAUDE_DIR = os.path.expanduser("~/.claude")
 SESSIONS_DIR = os.path.join(CLAUDE_DIR, "sessions")
 PROJECTS_DIR = os.path.join(CLAUDE_DIR, "projects")
-LIMITS_DIR = os.path.join(CLAUDE_DIR, "skills", "factory", ".limits")
+
+
+def worker_skill(base):
+    for name in ("morse", "factory"):
+        folder = os.path.join(base, "skills", name)
+        if os.path.isfile(os.path.join(folder, "scripts", "run-worker.sh")):
+            return folder
+    return None
+
+
+SKILL_DIR = worker_skill(CLAUDE_DIR)
+LIMITS_DIR = os.path.join(SKILL_DIR or os.path.join(CLAUDE_DIR, "skills", "factory"), ".limits")
 CODEX_SESSIONS_DIR = os.path.expanduser("~/.codex/sessions")
 # AGENTS_WATCH_STATE_DIR exists so a trial run can use a scratch directory.
 STATE_DIR = os.environ.get("AGENTS_WATCH_STATE_DIR") or os.path.expanduser(

@@ -127,6 +127,7 @@ def wrapper_tail(args):
 def parse_wrapper_args(command):
     _, args = program_and_args(command)
     kind, role = (args + ["", ""])[:2]
+    kind = {"primary": "codex", "fallback": "cursor"}.get(kind, kind)
     repo, out_file, effort = wrapper_tail(args[2:])
     return {
         "kind": kind,

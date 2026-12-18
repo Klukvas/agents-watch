@@ -33,6 +33,9 @@ ROLES = {
     "verify": "Проверка",
     "audit": "Аудит",
     "qa": "QA",
+    "live": "QA",
+    "design": "Дизайн",
+    "ui-audit": "Дизайн",
     "security": "Безопасность",
     "correctness": "Корректность",
     "style": "Стиль",
@@ -77,11 +80,19 @@ def round_numbers(all_runs):
             r["plan"] = active[base]
         k = key(r)
         role = r.get("lens", r.get("role", ""))
-        phase = "qa" if role == "qa" else "verify" if role == "verify" else "review"
+        phase = (
+            "design"
+            if role in ("design", "ui-audit")
+            else "qa"
+            if role in ("qa", "live")
+            else "verify"
+            if role == "verify"
+            else "review"
+        )
         if dev:
             if not r.get("fix"):
                 last[k] = "verify"
-                for name in ("qa", "verify", "review"):
+                for name in ("qa", "verify", "review", "design"):
                     rounds[k, name] = 0
                     failures[k, name].clear()
             phase = last.get(k, "verify")

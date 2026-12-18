@@ -233,10 +233,18 @@ def result(run):
         return "running"
     code = run["exit"]
     if code:
-        return {75: "no quota", 124: "timeout", 65: "violation"}.get(code, "failed")
+        return {66: "rejected", 75: "no quota", 124: "timeout", 65: "violation"}.get(code, "failed")
     if run.get("verdict") in ("fail", "reject") or run.get("critical") or run.get("high"):
         return "rejected"
-    if run.get("role") in ("audit", "verify", "qa") and not run.get("verdict"):
+    if run.get("role") in (
+        "verify",
+        "audit",
+        "qa",
+        "review",
+        "live",
+        "design",
+        "ui-audit",
+    ) and not run.get("verdict"):
         return "unknown"
     if run.get("verdict") == "approve-with-changes":
         return "changes"

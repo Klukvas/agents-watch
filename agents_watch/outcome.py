@@ -64,7 +64,7 @@ def classify_outcome(head_text, role=""):
     if failed:
         return Outcome(FAILED, int(failed.group(1)))
     status = verdict_info(head_text)
-    if not status and role in ("verify", "audit", "qa"):
+    if not status and role in ("verify", "audit", "qa", "review", "live", "design", "ui-audit"):
         return Outcome(UNKNOWN)
     return Outcome(status or DONE)
 

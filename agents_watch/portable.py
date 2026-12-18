@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from .collect import collect_snapshot
-from .config import KINDS, STATE_DIR
+from .config import KINDS, SKILL_DIR, STATE_DIR
 from .dashboard import panel
 from .recorder import record
 from .statefs import recorder_lock
@@ -42,9 +42,7 @@ def available():
 
 def main(args):
     enabled = tuple(k for k in KINDS if k not in args)
-    installed = (home / ".claude/skills/factory/scripts/run-worker.sh").is_file() or (
-        source / "factory"
-    ).is_dir()
+    installed = SKILL_DIR is not None or (source / "factory").is_dir()
     has_factory = "factory-off" not in args and (installed or "factory-on" in args)
     with recorder_lock(private) as locked:
         snapshot = collect_snapshot(

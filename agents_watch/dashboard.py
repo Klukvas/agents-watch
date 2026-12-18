@@ -27,6 +27,9 @@ RESULTS = {
 STAGES = {
     "dev": "Разработка",
     "qa": "QA",
+    "live": "QA",
+    "design": "Дизайн",
+    "ui-audit": "Дизайн",
     "verify": "Проверка",
     "audit": "Аудит",
     "plan": "Планирование",

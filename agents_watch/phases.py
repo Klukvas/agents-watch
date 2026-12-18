@@ -11,7 +11,7 @@ from .statefs import read_json_file, write_json_atomic
 from .text import clean_text
 from .tree import OTHER_GROUP_KEY, iter_nodes
 
-INDEX = "plan-offsets-v2.json"
+INDEX = "plan-offsets-v3.json"
 MAX_LINE = 512 * 1024
 MAX_SCAN = 32 * 1024 * 1024
 MAX_STEPS = 64
@@ -20,6 +20,10 @@ WRAP = "mcp__ccd_turn__wrap_up"
 ROUTE = ("Подготовка", "План", "Разработка", "Проверки", "Ревью", "QA", "Выпуск", "Отчёт")
 WORK = {"dev": 2, "verify": 3, "review": 4, "qa": 5, "ship": 6, "deploy": 6, "plan": 1}
 PHASES = (
+    (
+        "Дизайн",
+        r"\bdesign(?: review| audit)?\b|ui[- ]?audit|визуальн(?:ая|ый|ое) (?:аудит|проверка|сравнение)|дизайн|slop[- ]?check",
+    ),
     ("Подготовка", r"setup|worktree|подготов|разведк|прочитать"),
     ("План", r"план|\bplan(?:ner|ning)?\b"),
     ("Интеграция", r"integrat|интеграц|сведени"),
@@ -34,6 +38,13 @@ PHASES = (
 
 def phase_name(label):
     for name, pattern in PHASES:
+        if name == "Дизайн" and re.search(
+            r"(?:database|schema|API|system|architecture|backend) design\b|"
+            r"(?:design|дизайн[а-я]*)\s+(?:of\s+)?(?:API|database|schema|backend|архитектур|схем|баз[ыау]|БД|бэкенд)",
+            label,
+            re.I,
+        ):
+            continue
         if re.search(pattern, label, re.I):
             return name
     return ""
@@ -95,10 +106,12 @@ def tools_in(line):
             name, args = call.get("name"), call.get("input")
             if not isinstance(args, dict):
                 continue
-            if name in (PLAN, WRAP) or (name == "Skill" and args.get("skill") == "factory"):
+            if name in (PLAN, WRAP) or (
+                name == "Skill" and args.get("skill") in ("factory", "morse")
+            ):
                 yield name, args, stamp, call.get("id")
             elif name == "Bash" and re.search(
-                r'(?:^|[/\s])run-worker\.sh["\x27]?\s+(?:codex|cursor)\s+(dev|qa|verify|audit)\b',
+                r'(?:^|[/\s])run-worker\.sh["\x27]?\s+(?:codex|cursor|primary|fallback)\s+(dev|qa|verify|audit|review|design|live|ui-audit)\b',
                 str(args.get("command", "")),
             ):
                 yield "worker", {}, stamp, call.get("id")
@@ -258,7 +271,14 @@ def script_phases(rows, sessions):
     phases = {}
     for row in rows:
         path, args = program_and_args(row.command)
-        if not path.endswith(("/factory/scripts/ship.sh", "/factory/scripts/integrate.sh")):
+        if not path.endswith(
+            (
+                "/factory/scripts/ship.sh",
+                "/factory/scripts/integrate.sh",
+                "/morse/scripts/ship.sh",
+                "/morse/scripts/integrate.sh",
+            )
+        ):
             continue
         sid = next((owners[p.pid] for p in ancestors(row, by_pid) if p.pid in owners), None)
         if sid:
@@ -279,7 +299,11 @@ def active_role(nodes, script):
     for n in iter_nodes(nodes):
         if n.children:
             continue
-        if n.role in WORK:
+        if n.role in ("design", "ui-audit"):
+            label = "Дизайн"
+        elif n.role == "live":
+            label = "QA"
+        elif n.role in WORK:
             label = ROUTE[WORK[n.role]]
         elif n.role == "audit":
             label = "Аудит"
@@ -298,6 +322,8 @@ def progress_for(group, calls, script="", now=0):
     busy = bool(group.children or script or not group.is_idle)
     if busy and (wrapped or (live and all(s == "completed" for _, s in steps))):
         steps = ()
+    if steps and "Дизайн" in live:
+        steps = with_design(steps, "in_progress")
     if steps and live == "Аудит":
         # The same read-only role is used for planning, review and QA.
         live = ""
@@ -333,6 +359,8 @@ def progress_for(group, calls, script="", now=0):
         return None
     # A role is evidence of current work only. Earlier gates remain unconfirmed.
     route = list(ROUTE)
+    if "Дизайн" in live:
+        route.insert(route.index("QA"), "Дизайн")
     if live == "Коммит пакета":
         route[6] = live
     if live == "Интеграция":
@@ -394,3 +422,59 @@ def collect_progress(
             pass
     rank = {"Ждёт ответа": 0, "Блокировка": 0, "В работе": 1, "Пауза": 2, "Итог": 3, "Готово": 4}
     return tuple(sorted(result, key=lambda p: (rank[p.state], -p.updated, p.key)))
+
+
+def with_design(steps, status):
+    items = list(steps)
+    for i, (label, old) in enumerate(items):
+        if phase_name(label) == "Дизайн":
+            items[i] = (label, status)
+            break
+    else:
+        pos = next(
+            (
+                i
+                for i, (label, _) in enumerate(items)
+                if phase_name(label) in ("QA", "Выпуск", "Отчёт")
+            ),
+            len(items),
+        )
+        items.insert(pos, ("Дизайн", status))
+    return tuple(items)
+
+
+def design_progress(progress, stream, now):
+    """Match only the current package in its own session. Never invent passing stages."""
+    recent = {}
+    for e in stream:
+        if e.get("kind") not in ("worker", "ship", "integrate") or now - e["ts"] > 7200:
+            continue
+        sid = e.get("session")
+        if not sid or not e.get("task_id"):
+            continue
+        key = (e["task_id"], e.get("package_id", "main"))
+        if sid not in recent or recent[sid][0] != key:
+            recent[sid] = (key, None)
+        role = e.get("role")
+        if e["event"] == "start" and (role in ("dev", "verify") or e["kind"] == "integrate"):
+            recent[sid] = (key, None)
+        if e.get("event") == "design_required":
+            recent[sid] = (key, "pending")
+        if role == "design":
+            if e["event"] == "start":
+                recent[sid] = (key, "in_progress")
+            elif e["event"] == "end":
+                passed = e.get("exit") == 0 and e.get("verdict") == "pass"
+                recent[sid] = (key, "completed" if passed else "blocked")
+    result = []
+    for p in progress:
+        sid = p.key.removeprefix("session:")
+        state = recent.get(sid, (None, None))[1]
+        if state and p.state not in ("Итог", "Готово"):
+            if state == "in_progress" and "Дизайн" not in p.live:
+                state = "pending"
+            p = replace(p, steps=with_design(p.steps, state))
+            if state == "blocked" and p.state != "Ждёт ответа":
+                p = replace(p, state="Блокировка", live="Дизайн")
+        result.append(p)
+    return tuple(result)

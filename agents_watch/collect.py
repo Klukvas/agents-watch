@@ -26,7 +26,7 @@ from .events import read_stream
 from .limits import LimitsReport, read_claude_limits, read_codex_limits
 from .models import Extras, Snapshot
 from .needs_input import read_needs_input
-from .phases import collect_progress, script_phases
+from .phases import collect_progress, design_progress, script_phases
 from .procs import classify_workers, live_claude_pids, read_process_table
 from .quota import read_quotas
 from .statefs import flag_is_set
@@ -153,6 +153,7 @@ def collect_snapshot(
             key=lambda e: e["ts"],
         )
     )
+    progress = design_progress(progress, stream, now)
     logging = not flag_is_set(state_dir, "factory-off")
     meters = []
     if is_recorder and logging:
