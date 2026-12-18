@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from .i18n import tr
 from .text import format_count
 
 
@@ -43,12 +44,12 @@ def usage_parts(usage):
         return "", ""
     mark = "~" if usage.is_partial else ""
     if usage.total_tokens:
-        return f"{mark}tok {format_count(usage.total_tokens)}", ""
+        return f"{mark}{tr('tok')} {format_count(usage.total_tokens)}", ""
     if not usage.output_tokens and not usage.input_tokens:
-        return (f"{mark}out 0", "") if mark else ("", "")
+        return (f"{mark}{tr('out')} 0", "") if mark else ("", "")
     return (
-        f"{mark}out {format_count(usage.output_tokens)}",
-        f"in {format_count(usage.input_tokens)}",
+        f"{mark}{tr('out')} {format_count(usage.output_tokens)}",
+        f"{tr('in')} {format_count(usage.input_tokens)}",
     )
 
 

@@ -9,6 +9,22 @@ final class Monitor {
   private var updating = false
   private var pending = false
   var showPreferences = false
+  var language = AppLanguage(defaults: .standard) {
+    didSet {
+      UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.preferenceKey)
+      updateLanguage()
+    }
+  }
+  private(set) var languageCode = AppLanguage(defaults: .standard).resolve()
+  var locale: Locale { Locale(identifier: languageCode) }
+
+  func updateLanguage() {
+    let code = language.resolve()
+    guard code != languageCode else { return }
+    languageCode = code
+    Task { await refresh() }
+  }
+
   var options: Options {
     didSet {
       if let encoded = try? JSONEncoder().encode(options) {
@@ -23,6 +39,14 @@ final class Monitor {
   init() {
     let saved = UserDefaults.standard.data(forKey: "display")
     options = saved.flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
+    Task { [weak self] in
+      let changes = NotificationCenter.default.notifications(
+        named: NSLocale.currentLocaleDidChangeNotification)
+      for await _ in changes.map({ _ in () }) {
+        guard let self else { return }
+        self.updateLanguage()
+      }
+    }
     Task { [weak self] in
       while self != nil && !Task.isCancelled {
         await self?.refresh()
@@ -41,9 +65,10 @@ final class Monitor {
     repeat {
       pending = false
       let args = options.arguments
+      let code = languageCode
       do {
-        let fresh = try await Self.fetch(args)
-        guard args == options.arguments else {
+        let fresh = try await Self.fetch(args, language: code)
+        guard args == options.arguments, code == languageCode else {
           pending = true
           continue
         }
@@ -79,12 +104,13 @@ final class Monitor {
         identifier: UUID().uuidString, content: content, trigger: nil))
   }
 
-  @concurrent static func fetch(_ arguments: [String]) async throws -> Report {
+  @concurrent static func fetch(_ arguments: [String], language: String) async throws -> Report {
     guard let exe = Bundle.main.executableURL else { throw CocoaError(.fileNoSuchFile) }
     let process = Process()
     process.executableURL = exe.deletingLastPathComponent().appending(path: "WatchCollector")
     process.arguments = arguments
     process.environment = [
+      "AGENTS_WATCH_LANGUAGE": language,
       "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
       "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_CTYPE": "UTF-8",
     ]

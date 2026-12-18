@@ -33,6 +33,8 @@ struct Dashboard: View {
       }.keyboardShortcut("r")
       Button("Settings", systemImage: "gearshape") { monitor.showPreferences = true }
     }
-    .sheet(isPresented: $monitor.showPreferences) { Preferences(monitor: monitor) }
+    .sheet(isPresented: $monitor.showPreferences) {
+      Preferences(monitor: monitor).environment(\.locale, monitor.locale)
+    }
   }
 }

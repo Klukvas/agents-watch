@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct History: View {
+  @Environment(\.locale) private var locale
   let report: Report
   @State private var span = 7
   @State private var query = ""
@@ -9,7 +10,7 @@ struct History: View {
   @State private var selectedDay: Date?
 
   var body: some View {
-    let data = Overview(report, span: span, query: query, onlyErrors: errors)
+    let data = Overview(report, span: span, query: query, onlyErrors: errors, locale: locale)
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Text("Run history").font(.title2.bold())
@@ -75,7 +76,7 @@ struct History: View {
           }
           Divider()
           ForEach(["Project", "Model", "Role"], id: \.self) { name in
-            Menu(name) {
+            Menu(locale.ui(name)) {
               ForEach(suggestions(name), id: \.self) { value in
                 Button(value) { query = value }
               }
@@ -109,7 +110,7 @@ struct History: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                   Text(run.date, format: .dateTime.day().month(.twoDigits).hour().minute())
-                  Text(run.completed ? Report.duration(run.seconds) : run.result)
+                  Text(run.completed ? Report.duration(run.seconds, locale: locale) : run.result)
                     .foregroundStyle(run.failed ? .red : .secondary)
                 }.font(.subheadline).monospacedDigit().fixedSize()
               }
@@ -138,7 +139,7 @@ struct History: View {
 
   private func metric(_ name: String, _ value: String, _ color: Color) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(name).foregroundStyle(.secondary)
+      Text(LocalizedStringKey(name)).foregroundStyle(.secondary)
       Text(value).font(.title.bold()).monospacedDigit().foregroundStyle(color)
     }
   }

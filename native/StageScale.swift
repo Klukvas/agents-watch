@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StageScale: View {
+  @Environment(\.locale) private var locale
   let plan: TaskPlan
 
   func tint(_ step: TaskPlan.Step) -> Color {
@@ -26,6 +27,6 @@ struct StageScale: View {
     .frame(height: 7)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Progress")
-    .accessibilityValue(plan.summary + ". " + plan.current)
+    .accessibilityValue(plan.summary(locale) + ". " + plan.current)
   }
 }

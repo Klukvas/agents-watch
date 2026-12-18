@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SummaryScreen: View {
+  @Environment(\.locale) private var locale
   let report: Report
   let options: Options
   @State private var hours = 8
@@ -27,7 +28,8 @@ struct SummaryScreen: View {
             title: "Completed", value: recent.count(where: \.completed).formatted(), color: .teal)
           Figure(title: "Failures", value: failed.formatted(), color: failed > 0 ? .red : .primary)
           Figure(
-            title: "Agent time", value: Report.duration(recent.reduce(0) { $0 + $1.seconds }))
+            title: "Agent time",
+            value: Report.duration(recent.reduce(0) { $0 + $1.seconds }, locale: locale))
         }.help("Based on completed runs and replies. Overlapping runs count separately.")
         if !issues.isEmpty {
           Text("Needs attention").font(.headline)
@@ -85,7 +87,7 @@ struct SummaryScreen: View {
             "Waiting for agents", systemImage: "waveform.path.ecg",
             description: Text(
               options.claude || options.codex || options.cursor
-                ? "Start a task in Claude Code, Codex Desktop, codex exec or Cursor Agent CLI. The counter updates automatically."
+                ? "Start a task in a supported tool. The counter updates automatically."
                 : "Enable at least one source in Settings."))
         }
       }.padding(22)

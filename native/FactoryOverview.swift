@@ -93,7 +93,7 @@ struct Figure: View {
   var color: Color = .primary
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(title).foregroundStyle(.secondary).font(.subheadline)
+      Text(LocalizedStringKey(title)).foregroundStyle(.secondary).font(.subheadline)
       Text(value).font(.title2.bold()).monospacedDigit().foregroundStyle(color)
     }.lineLimit(1).minimumScaleFactor(0.75)
       .frame(maxWidth: .infinity, alignment: .leading)

@@ -13,9 +13,16 @@ struct Preferences: View {
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }.padding(.horizontal, 22).padding(.top, 18)
       Form {
+        Section {
+          Picker("Language", selection: $monitor.language) {
+            Text("System").tag(AppLanguage.system)
+            Text(verbatim: "English").tag(AppLanguage.en)
+            Text(verbatim: "Русский").tag(AppLanguage.ru)
+          }.pickerStyle(.segmented)
+        }
         Section("Sources") {
           source("Claude Code", "claude", $monitor.options.claude)
-          source("Codex · Desktop and exec", "codex", $monitor.options.codex)
+          source("Codex · Desktop + exec", "codex", $monitor.options.codex)
           source("Cursor · Agent CLI", "cursor", $monitor.options.cursor)
           Picker("Factory", selection: $monitor.options.factory) {
             Text("Auto").tag("auto")
@@ -58,7 +65,7 @@ struct Preferences: View {
           .font(.footnote).foregroundStyle(.secondary)
         }
       }.formStyle(.grouped)
-    }.frame(width: 490, height: 610)
+    }.frame(width: 524, height: 660)
   }
 
   private func source(_ label: String, _ key: String, _ value: Binding<Bool>) -> some View {

@@ -51,6 +51,12 @@ done
 xcrun lipo -create App-arm64 App-x86_64 -output "$b/MacOS/AgentsWatch"
 xcrun swift "$root/scripts/icon.swift"
 iconutil -c icns Watch.iconset -o "$b/Resources/Watch.icns"
+for language in en ru; do
+    mkdir -p "$b/Resources/$language.lproj"
+    strings="$root/native/$language.lproj/Localizable.strings"
+    plutil -lint "$strings"
+    cp "$strings" "$b/Resources/$language.lproj/"
+done
 cp "$root/native/Info.plist" "$b/Info.plist"
 codesign --force --options runtime --sign - --timestamp=none "$app"
 codesign --verify --strict --deep "$app"

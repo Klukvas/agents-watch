@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct Spending: View {
+  @Environment(\.locale) private var locale
   let report: Report
   let showLimits: Bool
   @State private var span = 7
   @State private var group = 0
 
   var body: some View {
-    let data = Consumption(report, days: span, group: group)
+    let data = Consumption(report, days: span, group: group, locale: locale)
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 15) {
         HStack {
@@ -79,7 +80,7 @@ private struct Consumption {
   let total: Int
   let fixes, firstPass, coverage: String
 
-  init(_ report: Report, days: Int, group: Int) {
+  init(_ report: Report, days: Int, group: Int, locale: Locale) {
     let calendar = Calendar.current
     let today = calendar.startOfDay(for: Date(timeIntervalSince1970: report.time))
     let since = (calendar.date(byAdding: .day, value: 1 - days, to: today) ?? today)
@@ -90,7 +91,7 @@ private struct Consumption {
     var values: [String: Int] = [:]
     func add(_ project: String, _ title: String, _ provider: String, _ tokens: Int) {
       let key = group == 0 ? project : group == 1 ? title : provider
-      values[key.isEmpty ? "No project" : key, default: 0] += tokens
+      values[key.isEmpty ? locale.ui("No project") : key, default: 0] += tokens
     }
     for r in measured { add(r.project, r.title, r.provider, r.tokens) }
     for m in meters { add(m.project, m.title, m.provider, m.tokens) }
@@ -112,9 +113,14 @@ private struct Consumption {
       ? "—"
       : "\(Int((100.0 * Double(pass) / Double(sample.count)).rounded()))% · \(pass)/\(sample.count)"
     coverage =
-      "Token counts available for \(measured.count) of \(runs.count) completed runs and replies. Chat readings · \(meters.count)."
+      locale.ui(
+        "Token counts available for %lld of %lld completed runs and replies. Chat readings · %lld.",
+        measured.count, runs.count, meters.count)
       + (report.hasFactory
-        ? " Fixes with token counts · \(retries.count(where: { $0.tokens > 0 }))/\(retries.count)."
+        ? " "
+          + locale.ui(
+            "Fixes with token counts · %lld/%lld.", retries.count(where: { $0.tokens > 0 }),
+            retries.count)
         : "")
   }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PlanCard: View {
+  @Environment(\.locale) private var locale
   let plan: TaskPlan
   @State private var expanded = false
 
@@ -20,22 +21,22 @@ struct PlanCard: View {
         Text(plan.title).font(.title3.bold()).textSelection(.enabled).fixedSize(
           horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Text(plan.state).foregroundStyle(color).bold()
+        Text(LocalizedStringKey(plan.state)).foregroundStyle(color).bold()
       }
       HStack {
-        Text(plan.source)
+        Text(LocalizedStringKey(plan.source))
         if !plan.estimated {
           Text(
             Date(timeIntervalSince1970: plan.updated),
             format: .dateTime.day().month(.twoDigits).hour().minute())
         }
         Spacer()
-        Text(plan.summary).monospacedDigit()
+        Text(plan.summary(locale)).monospacedDigit()
       }.font(.subheadline).foregroundStyle(.secondary)
       StageScale(plan: plan)
       if !plan.closed {
-        if !plan.active.isEmpty || plan.current != "Next step" {
-          let prefix = plan.state == "Paused" ? "Last stage" : "Now"
+        if !plan.active.isEmpty || plan.current != locale.ui("Next step") {
+          let prefix = locale.ui(plan.state == "Paused" ? "Last stage" : "Now")
           Label(
             "\(prefix) · \(plan.current)",
             systemImage: plan.state == "Paused" ? "pause.circle.fill" : "arrow.right.circle.fill"
@@ -43,13 +44,13 @@ struct PlanCard: View {
           .foregroundStyle(color).bold()
           ForEach(plan.active) { step in
             if step.title != plan.current {
-              Text("Planned · " + step.title).fixedSize(horizontal: false, vertical: true)
+              Text("Planned · \(step.title)").fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             }
           }
         }
         if let next = plan.pending.first {
-          Text("Next · " + next.title).foregroundStyle(.secondary)
+          Text("Next · \(next.title)").foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         if plan.estimated {
@@ -94,7 +95,7 @@ struct PlanCard: View {
         "Blocked")
     case "in_progress":
       Image(systemName: "arrow.right.circle.fill").foregroundStyle(color).accessibilityLabel(
-        plan.state)
+        locale.ui(plan.state))
     case "unknown":
       Image(systemName: "questionmark.circle").foregroundStyle(.secondary).accessibilityLabel(
         "Unconfirmed")

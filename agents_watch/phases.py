@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from .i18n import tr
 from .procs import ancestors, program_and_args
 from .statefs import read_json_file, write_json_atomic
 from .text import clean_text
@@ -59,35 +60,53 @@ class Progress:
     state: str
     updated: float
     live: str = ""
+    inferred_design: bool = False
 
     @property
     def done(self):
         return sum(status == "completed" for _, status in self.steps)
 
+    def _current(self, translate):
+        if self.state == "Closed":
+            return translate("Plan closed")
+        if self.state == "Done":
+            return translate("All steps complete")
+        if self.live:
+            return " + ".join(translate(role) for role in self.live.split(" + "))
+        active = []
+        for label, status in self.steps:
+            if status in ("in_progress", "blocked"):
+                phase = phase_name(label)
+                active.append(translate(phase) if phase else label)
+        return " + ".join(active) if active else translate("Next step")
+
     @property
     def current(self):
-        if self.state == "Closed":
-            return "Plan closed"
-        if self.state == "Done":
-            return "All steps complete"
-        active = [label for label, status in self.steps if status in ("in_progress", "blocked")]
-        if self.live:
-            return self.live
-        if active:
-            return " + ".join(phase_name(s) or s for s in active)
-        return "Next step"
+        return self._current(str)
+
+    @property
+    def display_current(self):
+        return self._current(tr)
 
     def data(self):
+        generated = self.source in ("Estimated workflow", "Role only")
         return dict(
             id=self.key,
             title=self.title,
             source=self.source,
             state=self.state,
             updated=self.updated,
-            current=self.current,
+            current=self.display_current,
             done=self.done,
             steps=[
-                dict(id=i, title=name, status=status) for i, (name, status) in enumerate(self.steps)
+                dict(
+                    id=i,
+                    title=tr(name)
+                    if generated or (self.inferred_design and name == "Design")
+                    else name,
+                    status=status,
+                )
+                for i, (name, status) in enumerate(self.steps)
             ],
         )
 
@@ -322,8 +341,11 @@ def progress_for(group, calls, script="", now=0):
     busy = bool(group.children or script or not group.is_idle)
     if busy and (wrapped or (live and all(s == "completed" for _, s in steps))):
         steps = ()
+    inferred_design = False
     if steps and "Design" in live:
+        previous = len(steps)
         steps = with_design(steps, "in_progress")
+        inferred_design = len(steps) > previous
     if steps and live == "Audit":
         # The same read-only role is used for planning, review and QA.
         live = ""
@@ -346,6 +368,7 @@ def progress_for(group, calls, script="", now=0):
             state,
             stamp,
             live if busy else "",
+            inferred_design,
         )
     worker = any(
         n.node_id.startswith("worker:") and n.role != "-" for n in iter_nodes(group.children)
@@ -480,7 +503,10 @@ def design_progress(progress, stream, now):
         if state and p.state not in ("Closed", "Done"):
             if state == "in_progress" and "Design" not in p.live:
                 state = "pending"
-            p = replace(p, steps=with_design(p.steps, state))
+            steps = with_design(p.steps, state)
+            p = replace(
+                p, steps=steps, inferred_design=p.inferred_design or len(steps) > len(p.steps)
+            )
             if state == "blocked" and p.state != "Waiting for input":
                 p = replace(p, state="Blocked", live="Design")
         result.append(p)

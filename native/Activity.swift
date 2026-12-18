@@ -89,7 +89,7 @@ struct Activity: View {
                 .accessibilityLabel(limit.name + " " + limit.label)
             }
             Text(limit.detail).foregroundStyle(
-              limit.detail.hasPrefix("no quota") ? .orange : .secondary
+              limit.quotaBlocked == true ? .orange : .secondary
             )
             .font(.subheadline)
           }

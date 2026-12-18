@@ -12,7 +12,7 @@ struct ChatTitle: View {
           Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
         }
       }.buttonStyle(.plain)
-        .help(target.scheme == "codex" ? "Open chat in Codex" : "Open window in Claude")
+        .help(target.scheme == "codex" ? "Open chat" : "Open window")
     } else {
       Text(title).font(.headline).lineLimit(2)
     }

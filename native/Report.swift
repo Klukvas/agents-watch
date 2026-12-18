@@ -27,6 +27,7 @@ struct Report: Decodable, Sendable {
   struct Limit: Decodable, Identifiable {
     let name, label, detail: String
     let percent: Double?
+    var quotaBlocked: Bool?
     var id: String { name + label + detail }
   }
 
@@ -43,10 +44,10 @@ struct Report: Decodable, Sendable {
     }
   }
 
-  static func duration(_ seconds: Double) -> String {
+  static func duration(_ seconds: Double, locale: Locale) -> String {
     let m = Int(seconds) / 60
-    if m == 0 { return "\(Int(seconds)) s" }
-    if m < 60 { return "\(m) min" }
-    return "\(m/60) h \(m%60) min"
+    if m == 0 { return locale.ui("%lld s", Int(seconds)) }
+    if m < 60 { return locale.ui("%lld min", m) }
+    return locale.ui("%lld h %lld min", m / 60, m % 60)
   }
 }

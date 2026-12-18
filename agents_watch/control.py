@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from datetime import datetime
 
+from .i18n import tr
 from .events import FAILS, URL, result, runs
 from .text import clean_text
 
@@ -118,33 +119,33 @@ def describe(r):
     status = result(r)
     if r["kind"] == "integrate":
         if r.get("exit") in (3, 4):
-            return "Merge conflict"
-        return "Integration · " + RESULT[status]
+            return tr("Merge conflict")
+        return tr("Integration") + " · " + tr(RESULT[status])
     if r["kind"] == "ship":
         last = r["actions"][-1] if r["actions"] else ""
         if status == "running":
-            return STEPS.get(last, "Release")
+            return tr(STEPS.get(last, "Release"))
         if status == "done":
-            return "Package commit" if r.get("package") else STEPS.get(last, "Released")
+            return tr("Package commit") if r.get("package") else tr(STEPS.get(last, "Released"))
         if last in ("rollback_failed", "rolled_back", "ci_failed", "smoke_failed", "deploy_failed"):
-            return STEPS[last]
-        return "Release failed · exit code " + str(r["exit"])
-    label = ROLES.get(r.get("lens", r.get("role")), "Run")
-    wording = r.get("verdict", "").upper() or RESULT[status]
+            return tr(STEPS[last])
+        return tr("Release failed · exit code {}").format(r["exit"])
+    label = tr(ROLES.get(r.get("lens", r.get("role")), "Run"))
+    wording = r.get("verdict", "").upper() or tr(RESULT[status])
     if status in FAILS and r.get("verdict") not in ("fail", "reject"):
-        wording = RESULT[status]
+        wording = tr(RESULT[status])
     severity = "".join(
         f" · {r[level]} {level.upper()}"
         for level in ("critical", "high", "medium", "low")
         if r.get(level)
     )
     cycle = (
-        f" · {ROLES[r['loop']]} · fix {r['round']}/3"
+        " · " + tr(ROLES[r["loop"]]) + " · " + tr("fix {}/3").format(r["round"])
         if r.get("round") and r.get("role") == "dev"
         else ""
     )
     if r.get("exhausted"):
-        cycle += " · 3 failed rounds"
+        cycle += " · " + tr("3 failed rounds")
     return f"{label} · {wording}{severity}{cycle}"
 
 
@@ -163,17 +164,19 @@ def attention(snapshot, all_runs, names):
             add(
                 "ask:" + g.key,
                 g.title,
-                "Approval required" if g.needs_input == "permission" else "Waiting for input",
+                tr("Approval required")
+                if g.needs_input == "permission"
+                else tr("Waiting for input"),
             )
     for p in snapshot.progress:
         if p.state == "Blocked":
-            add("blocked:" + p.key, p.title, "Blocked · " + p.current, 2)
+            add("blocked:" + p.key, p.title, tr("Blocked") + " · " + p.display_current, 2)
     for k, ts in snapshot.quotas.items():
         if ts > now:
             add(
                 "quota:" + k,
                 k.capitalize(),
-                "No quota until " + datetime.fromtimestamp(ts).strftime("%d.%m %H:%M"),
+                tr("No quota until") + " " + datetime.fromtimestamp(ts).strftime("%d.%m %H:%M"),
                 0,
             )
     for k in ("codex", "claude"):
@@ -184,7 +187,7 @@ def attention(snapshot, all_runs, names):
                     add(
                         "limit:" + k + w.label,
                         k.capitalize(),
-                        f"{w.percent:.0f}% used · {w.label}",
+                        tr("{}% used").format(f"{w.percent:.0f}") + " · " + tr(w.label),
                         1,
                     )
     latest = {}
@@ -200,14 +203,14 @@ def attention(snapshot, all_runs, names):
         desc = describe(r)
         if status in FAILS:
             if "rolled_back" in r["actions"]:
-                desc = "Release failed · rolled back"
+                desc = tr("Release failed · rolled back")
             if r.get("exhausted"):
-                desc = "Retry limit · " + desc
+                desc = tr("Retry limit") + " · " + desc
             add(r["run"], name, desc, 2)
         elif status == "unknown" or status == "changes":
             add(r["run"], name, desc, 1)
         elif status == "running" and age > 7200:
-            add(r["run"], name, "No completion event for over 2 hours", 1)
+            add(r["run"], name, tr("No completion event for over 2 hours"), 1)
     # A quiet parent is actionable only with fresh dispatches and explicit unfinished work.
     plans = {p.key[8:]: p for p in snapshot.progress if p.key.startswith("session:")}
     packages = defaultdict(list)
@@ -228,14 +231,14 @@ def attention(snapshot, all_runs, names):
             if 300 < now - last < 86400 and not any(
                 r["started"] >= last and r["kind"] in ("ship", "integrate") for r in related
             ):
-                add("join:" + sid, g.title, "Child sessions finished · no merge detected", 1)
+                add("join:" + sid, g.title, tr("Child sessions finished · no merge detected"), 1)
         elif (
             related
             and result(related[-1]) == "done"
             and 600 < now - related[-1]["ts"] < 14400
             and p.updated <= related[-1]["ts"]
         ):
-            add("stalled:" + sid, g.title, "Plan open · no new run for over 10 min", 0)
+            add("stalled:" + sid, g.title, tr("Plan open · no new run for over 10 min"), 0)
     return sorted(issues, key=lambda x: -x["severity"])
 
 
@@ -274,11 +277,11 @@ def forecast(snapshot):
                 continue
             seconds = (100 - w.percent) * (points[-1][0] - points[0][0]) / gain
             hint = (
-                "on track to last until reset"
+                tr("on track to last until reset")
                 if snapshot.now + seconds >= w.resets_at
-                else f"≈ {max(1, round(seconds / 60))} min remaining"
+                else tr("≈ {} min remaining").format(max(1, round(seconds / 60)))
             )
-            forecasts.append(f"{provider.capitalize()} · {w.label} · {hint}")
+            forecasts.append(f"{provider.capitalize()} · {tr(w.label)} · {hint}")
     return forecasts
 
 
@@ -324,19 +327,19 @@ def family_tree(snapshot, all_runs):
         seen.add(sid)
         g = groups[sid]
         plan = plans.get(sid)
-        status = "Idle" if g.is_idle else "In progress"
+        status = tr("Idle" if g.is_idle else "In progress")
         if plan:
             status = (
-                plan.state + " · " + plan.current
+                tr(plan.state) + " · " + plan.display_current
                 if plan.state not in ("Closed", "Done")
-                else plan.state
+                else tr(plan.state)
             )
         if g.needs_input:
-            status = "Waiting for input"
+            status = tr("Waiting for input")
         kids = children[sid]
         if kids:
             complete = sum(c in plans and plans[c].state in ("Done", "Closed") for c in kids)
-            status += f" · Closed {complete}/{len(kids)}"
+            status += " · " + tr("Closed") + f" {complete}/{len(kids)}"
         rows.append(dict(id=sid, title=g.title, level=depth, detail=status, owner=bool(kids)))
 
         def agents(nodes, level):
@@ -352,7 +355,7 @@ def family_tree(snapshot, all_runs):
             rows.append(
                 dict(
                     id=n.node_id,
-                    title=n.kind.capitalize() + " · " + ROLES.get(n.role, n.role),
+                    title=n.kind.capitalize() + " · " + tr(ROLES.get(n.role, n.role)),
                     level=level,
                     detail=detail,
                     owner=False,
@@ -388,7 +391,7 @@ def factory_view(snapshot, history):
                 )
             )
         else:
-            info = " → ".join(STEPS[k] for k in r["actions"] if k in STEPS and k != "start")
+            info = " → ".join(tr(STEPS[k]) for k in r["actions"] if k in STEPS and k != "start")
             info = " · ".join(filter(None, [r.get("stage"), r.get("branch"), info]))
         url = r.get("url", "")
         if not URL.fullmatch(url):
@@ -404,7 +407,7 @@ def factory_view(snapshot, history):
                 project=r["project"],
                 detail=info,
                 state=status,
-                label=describe(r) if status != "unknown" or "exit" in r else "No final event",
+                label=describe(r) if status != "unknown" or "exit" in r else tr("No final event"),
                 worker=r["kind"] == "worker",
                 url=url,
                 checks=url + "/checks" if url else "",
@@ -442,26 +445,28 @@ def factory_view(snapshot, history):
                         time=e["ts"],
                         provider=e["event"].capitalize(),
                         project=project,
-                        title=names.get(sid) or project or "Session " + sid[:8],
+                        title=names.get(sid) or project or tr("Session") + " " + sid[:8],
                         tokens=delta,
                     )
                 )
         elif e["kind"] in ("plan", "input", "link") and sid:
             label = e.get("event", "")
             if e["kind"] == "plan":
-                label += f" · {e.get('done', 0)}/{e.get('count', 0)}"
+                label = tr(label) + f" · {e.get('done', 0)}/{e.get('count', 0)}"
             elif e["kind"] == "input":
-                label = "Approval required" if label == "permission" else "Waiting for input"
+                label = (
+                    tr("Approval required") if label == "permission" else tr("Waiting for input")
+                )
             else:
-                label = "Child chat · " + names.get(e.get("parent"), "parent session")
+                label = tr("Child chat") + " · " + names.get(e.get("parent"), tr("parent session"))
             if e["kind"] in ("plan", "link") and (e["kind"], sid) not in observed:
                 observed.add((e["kind"], sid))
-                label = "First snapshot · " + label
+                label = tr("First snapshot") + " · " + label
             changes.append(
                 dict(
                     id=f"{e['ts']}-{i}",
                     time=e["ts"],
-                    title=names.get(sid, "Session " + sid[:8]),
+                    title=names.get(sid, tr("Session") + " " + sid[:8]),
                     label=label,
                 )
             )

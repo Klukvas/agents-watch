@@ -4,7 +4,7 @@
 
 **[Download for Mac ↓](https://github.com/Klukvas/agents-watch/releases/latest/download/Agents-Watch-macOS.zip)** · [Release notes](https://github.com/Klukvas/agents-watch/releases) · [Build from source](#build-from-source)
 
-macOS 15+ · Apple silicon and Intel · English interface · Local processing
+macOS 15+ · Apple silicon and Intel · English and Russian · Local processing
 
 ![The Stages tab shows three active tasks, each with a progress bar, the current stage and the next step.](docs/preview.png)
 
@@ -20,6 +20,12 @@ The app includes its own Python runtime. You can run it without Homebrew, SwiftB
 
 > [!IMPORTANT]
 > The app has an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, confirm that you trust the download and its source. After trying to open it once, go to **System Settings → Privacy & Security** and look for **Open Anyway** next to Agents Watch. Stop if macOS reports malware or a damaged file. [Apple’s guide](https://support.apple.com/en-us/102445)
+
+## Language
+
+Open **Settings → Language** from the gear in the menu bar popover or dashboard. The default, **System**, uses Russian when Russian is the primary language in macOS and English otherwise.
+
+Choose **English** or **Русский** to override the system language. The interface updates immediately and remembers your choice after you quit. Project names, task titles and steps you wrote keep their original wording.
 
 ## Read the counter
 
@@ -91,6 +97,14 @@ Run the collector tests with Python 3.10 or newer. They use only the standard li
 
 ```bash
 python3 -B -m unittest discover
+```
+
+To test language selection and fallback on macOS, run
+
+```bash
+mkdir -p .build
+xcrun swiftc -parse-as-library native/Language.swift tests/LanguageTests.swift -o .build/LanguageTests
+.build/LanguageTests
 ```
 
 Browse the [native interface](native), [collector](agents_watch) and [packaging scripts](scripts). The bundled Python license is in `Contents/Resources/Python-LICENSE.txt` inside the app.

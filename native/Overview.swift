@@ -12,7 +12,7 @@ struct Overview {
   let failures, completed, other: Int
   let duration: String
 
-  init(_ report: Report, span: Int, query: String, onlyErrors: Bool) {
+  init(_ report: Report, span: Int, query: String, onlyErrors: Bool, locale: Locale) {
     let cal = Calendar.current
     let today = cal.startOfDay(for: Date(timeIntervalSince1970: report.time))
     let dates = (0..<span).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
@@ -29,7 +29,7 @@ struct Overview {
     failures = matches.count(where: \.failed)
     completed = matches.count(where: \.completed)
     other = matches.count - failures - completed
-    duration = Report.duration(matches.reduce(0) { $0 + $1.seconds })
+    duration = Report.duration(matches.reduce(0) { $0 + $1.seconds }, locale: locale)
     runs = onlyErrors ? matches.filter(\.failed) : matches
   }
 }

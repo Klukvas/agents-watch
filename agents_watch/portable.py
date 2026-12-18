@@ -62,7 +62,7 @@ def main(args):
         r
         for r in data["limits"]
         if r["name"].lower() in enabled
-        and (r["percent"] is not None or r["detail"].startswith(("no quota", "window reset")))
+        and (r["percent"] is not None or r.get("quotaBlocked") or r.get("reset"))
     ]
     data["available"] = sorted(found.intersection(KINDS))
     data["counts"] = {k: snapshot.tree.counts.get(k, 0) for k in enabled if k in found}

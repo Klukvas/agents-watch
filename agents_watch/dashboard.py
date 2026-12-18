@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from .i18n import tr
 from .config import KINDS, STATE_DIR
 from .control import factory_view
 from .desktop import desktop_data
@@ -72,8 +73,8 @@ def period_events(snapshot, days=1, state_dir=STATE_DIR, enabled=KINDS):
 def duration(seconds):
     m, s = divmod(max(0, int(seconds)), 60)
     if m >= 60:
-        return f"{m // 60} h {m % 60:02} min"
-    return f"{m} min" if m else f"{s} s"
+        return tr("{} h {:02} min").format(m // 60, m % 60)
+    return tr("{} min").format(m) if m else tr("{} s").format(s)
 
 
 def clock(ts, now):
@@ -89,20 +90,26 @@ def limits(snapshot):
         info = getattr(snapshot.limits, kind, None)
         if info and info.windows:
             for w in info.windows:
-                label = LABELS.get(w.label, w.label)
-                detail = "resets " + clock(w.resets_at, snapshot.now)
+                label = tr(LABELS.get(w.label, w.label))
+                detail = tr("resets") + " " + clock(w.resets_at, snapshot.now)
                 percent = w.percent
                 if snapshot.now >= w.resets_at:
-                    detail, percent = "window reset", None
+                    detail, percent = tr("window reset"), None
                 if info.captured_at and snapshot.now - info.captured_at > 3600:
-                    detail += " · as of " + clock(info.captured_at, snapshot.now)
+                    detail += " · " + tr("as of") + " " + clock(info.captured_at, snapshot.now)
                 rows.append(
-                    dict(name=kind.capitalize(), label=label, percent=percent, detail=detail)
+                    dict(
+                        name=kind.capitalize(),
+                        label=label,
+                        percent=percent,
+                        detail=detail,
+                        reset=snapshot.now >= w.resets_at,
+                    )
                 )
         elif kind not in snapshot.quotas:
-            detail = "waiting for data" if kind == "claude" else "no data"
+            detail = tr("waiting for data") if kind == "claude" else tr("no data")
             if kind == "cursor":
-                detail = "percentage unavailable"
+                detail = tr("percentage unavailable")
             rows.append(dict(name=kind.capitalize(), label="", percent=None, detail=detail))
         if snapshot.quotas.get(kind, 0) > snapshot.now:
             rows.append(
@@ -110,7 +117,8 @@ def limits(snapshot):
                     name=kind.capitalize(),
                     label="",
                     percent=None,
-                    detail="no quota until " + clock(snapshot.quotas[kind], snapshot.now),
+                    quotaBlocked=True,
+                    detail=tr("no quota until") + " " + clock(snapshot.quotas[kind], snapshot.now),
                 )
             )
     return rows
@@ -127,37 +135,41 @@ def group_url(group):
 
 def summary(group, now):
     if group.needs_input:
-        what = "Approval required" if group.needs_input == "permission" else "Waiting for input"
+        what = (
+            tr("Approval required")
+            if group.needs_input == "permission"
+            else tr("Waiting for input")
+        )
         return what + (" · " + duration(now - group.needs_at) if group.needs_at else "")
     if group.children:
         n = sum(not node.children for node in iter_nodes(group.children))
-        return f"Workers · {n}"
+        return tr("Workers") + f" · {n}"
     if group.is_idle:
-        return "Idle"
+        return tr("Idle")
     return "Claude" + (" · " + format_elapsed(now - group.since) if group.since else "")
 
 
 def node_state(node):
     if node.state == "starting":
-        return "starting"
+        return tr("starting")
     if node.timeout_fraction and node.timeout_fraction >= 0.9:
-        return f"timeout {node.timeout_fraction:.0%}"
+        return tr("timeout") + f" {node.timeout_fraction:.0%}"
     if node.quiet_seconds and node.quiet_seconds >= 180:
-        return "no updates for " + duration(node.quiet_seconds)
+        return tr("no updates for") + " " + duration(node.quiet_seconds)
     if node.children:
-        return "coordinating"
+        return tr("coordinating")
     return ""
 
 
 def group_title(g):
-    return "Other processes" if g.key == OTHER_GROUP_KEY else g.title
+    return tr("Other processes") if g.key == OTHER_GROUP_KEY else g.title
 
 
 def detail_row(n, depth):
     return dict(
         id=n.node_id,
         provider=n.kind.capitalize(),
-        role=STAGES.get(n.role, n.role),
+        role=tr(STAGES[n.role]) if n.role in STAGES else tr(n.role),
         label=n.label,
         model=n.model,
         elapsed=format_elapsed(n.elapsed_seconds),
@@ -208,14 +220,14 @@ def history_row(e, i):
         id=f"{e['ts']}-{e.get('id', i)}",
         time=e["ts"],
         provider=clean_text(e.get("kind", "")).capitalize(),
-        title=clean_text(label or e.get("label") or "Untitled")[:120],
+        title=clean_text(label or e.get("label") or tr("Untitled"))[:120],
         project=clean_text(
             e.get("project", "") if e.get("id", "").startswith("sub:") else e.get("label", "")
         )[:80],
         model=clean_text(e.get("model", "")),
-        role=STAGES.get(role, role),
+        role=tr(STAGES[role]) if role in STAGES else tr(role),
         seconds=max(0, e.get("duration") or 0),
-        result=RESULTS.get(result, "No result"),
+        result=tr(RESULTS.get(result, "No result")),
         failed=result in FAILURES,
         completed=result == "done",
         url="codex://threads/" + thread if UUID_SHAPE.fullmatch(thread) else "",
@@ -231,7 +243,7 @@ def panel(snapshot, enabled=KINDS):
         time=snapshot.now,
         count=tree.total,
         waiting=tree.needing,
-        warning=snapshot.warning,
+        warning=tr(snapshot.warning),
         sessions=[session_row(g, snapshot.now) for g in tree.groups],
         limits=limits(snapshot),
         history=[history_row(e, i) for i, e in enumerate(history)],
