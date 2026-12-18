@@ -11,33 +11,33 @@ struct Spending: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 15) {
         HStack {
-          Text("Расход токенов").font(.title2.bold())
+          Text("Token usage").font(.title2.bold())
           Spacer()
-          Picker("Период", selection: $span) {
-            Text("Сегодня").tag(1)
-            Text("7 дней").tag(7)
-            Text("30 дней").tag(30)
+          Picker("Period", selection: $span) {
+            Text("Today").tag(1)
+            Text("7 days").tag(7)
+            Text("30 days").tag(30)
           }.labelsHidden().pickerStyle(.segmented).fixedSize()
         }
         HStack {
           Figure(
-            title: "Учтено", value: data.total > 0 ? data.total.formatted() : "—", color: .teal)
+            title: "Recorded", value: data.total > 0 ? data.total.formatted() : "—", color: .teal)
           if report.hasFactory {
-            Figure(title: "На правки", value: data.fixes, color: .orange)
-            Figure(title: "С первой проверки", value: data.firstPass)
+            Figure(title: "On fixes", value: data.fixes, color: .orange)
+            Figure(title: "First pass", value: data.firstPass)
               .help(
-                "Доля задач с PASS при первой проверке до исправлений. Только подтверждённые вердикты."
+                "Share of tasks that earned a PASS on the first check before fixes. Only confirmed verdicts count."
               )
           }
         }
         Text(data.coverage).font(.subheadline).foregroundStyle(.secondary)
-        Picker("Группировка", selection: $group) {
-          Text("Проекты").tag(0)
-          Text("Задачи").tag(1)
-          Text("Исполнители").tag(2)
+        Picker("Group by", selection: $group) {
+          Text("Projects").tag(0)
+          Text("Tasks").tag(1)
+          Text("Workers").tag(2)
         }.pickerStyle(.segmented).labelsHidden()
         if data.rows.isEmpty {
-          Text("Ждём первых измерений").foregroundStyle(.secondary)
+          Text("Waiting for the first readings").foregroundStyle(.secondary)
         }
         ForEach(data.rows, id: \.name) { row in
           VStack(spacing: 7) {
@@ -52,17 +52,17 @@ struct Spending: View {
         }
         if showLimits && report.limits.contains(where: { $0.percent != nil }) {
           Divider()
-          Label("Прогноз лимитов", systemImage: "gauge.with.dots.needle.67percent").font(.headline)
+          Label("Limit forecast", systemImage: "gauge.with.dots.needle.67percent").font(.headline)
           if report.factory.forecasts.isEmpty {
             Text(
-              "Для оценки нужны минимум три замера с ростом расхода за полчаса или дольше в одном окне лимита."
+              "Forecasts need three readings with increasing usage over at least 30 minutes in the same window."
             )
             .foregroundStyle(.secondary)
           }
           ForEach(report.factory.forecasts, id: \.self) { value in Text(value) }
         }
         Text(
-          "У провайдеров разный учёт кэша. В чатах учитывается прирост между замерами, первый замер служит точкой отсчёта."
+          "Providers count cached tokens differently. Chat usage starts with the first reading and counts increases since then."
         )
         .font(.footnote).foregroundStyle(.secondary)
       }.padding(22)
@@ -90,7 +90,7 @@ private struct Consumption {
     var values: [String: Int] = [:]
     func add(_ project: String, _ title: String, _ provider: String, _ tokens: Int) {
       let key = group == 0 ? project : group == 1 ? title : provider
-      values[key.isEmpty ? "Без проекта" : key, default: 0] += tokens
+      values[key.isEmpty ? "No project" : key, default: 0] += tokens
     }
     for r in measured { add(r.project, r.title, r.provider, r.tokens) }
     for m in meters { add(m.project, m.title, m.provider, m.tokens) }
@@ -112,9 +112,9 @@ private struct Consumption {
       ? "—"
       : "\(Int((100.0 * Double(pass) / Double(sample.count)).rounded()))% · \(pass)/\(sample.count)"
     coverage =
-      "Токены известны для \(measured.count) из \(runs.count) завершённых запусков и ответов. Отдельно учтено замеров в чатах · \(meters.count)."
+      "Token counts available for \(measured.count) of \(runs.count) completed runs and replies. Chat readings · \(meters.count)."
       + (report.hasFactory
-        ? " Правок с измерениями · \(retries.count(where: { $0.tokens > 0 }))/\(retries.count)."
+        ? " Fixes with token counts · \(retries.count(where: { $0.tokens > 0 }))/\(retries.count)."
         : "")
   }
 }

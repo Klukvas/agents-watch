@@ -7,12 +7,12 @@ struct Workspace: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Picker("Раздел", selection: $section) {
-        Text(report.hasFactory ? "Фабрика" : "Обзор").tag(0)
-        if report.hasFactory || !report.plans.isEmpty { Text("Этапы").tag(1) }
-        if report.hasFactory { Text("Журнал").tag(2) }
-        if options.tokens { Text("Расход").tag(3) }
-        if options.history { Text("История").tag(4) }
+      Picker("Show", selection: $section) {
+        Text(report.hasFactory ? "Factory" : "Overview").tag(0)
+        if report.hasFactory || !report.plans.isEmpty { Text("Stages").tag(1) }
+        if report.hasFactory { Text("Log").tag(2) }
+        if options.tokens { Text("Usage").tag(3) }
+        if options.history { Text("History").tag(4) }
       }
       .pickerStyle(.segmented).labelsHidden()
       .padding(.horizontal, 22).padding(.top, 16)

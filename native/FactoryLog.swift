@@ -13,25 +13,25 @@ struct FactoryLog: View {
     }
     VStack(alignment: .leading, spacing: 15) {
       HStack {
-        Text("Журнал фабрики").font(.title2.bold())
+        Text("Factory log").font(.title2.bold())
         Spacer()
-        Text(factory.logging ? "30 дней" : "Запись выключена").foregroundStyle(.secondary)
+        Text(factory.logging ? "30 days" : "Logging off").foregroundStyle(.secondary)
       }
-      Picker("Показать", selection: $segment) {
-        Text("Запуски").tag(0)
-        Text("Исполнители").tag(1)
-        Text("Выпуск").tag(2)
-        Text("Сессии").tag(3)
+      Picker("Show", selection: $segment) {
+        Text("Runs").tag(0)
+        Text("Workers").tag(1)
+        Text("Release").tag(2)
+        Text("Sessions").tag(3)
       }.pickerStyle(.segmented).labelsHidden()
-      TextField("Задача, проект или результат", text: $search).textFieldStyle(.roundedBorder)
+      TextField("Task, project or result", text: $search).textFieldStyle(.roundedBorder)
       if segment == 3 ? changes.isEmpty : entries.isEmpty {
         ContentUnavailableView(
-          search.isEmpty ? "Пока нет событий" : "Совпадений нет",
+          search.isEmpty ? "No events yet" : "No matches",
           systemImage: "list.bullet.rectangle",
           description: Text(
             search.isEmpty
-              ? "Новые события появятся при работе фабрики. Снимки планов и связи чатов доступны в «Сессиях»."
-              : "Попробуйте другой запрос."))
+              ? "New events appear when the workflow runs. Find plan snapshots and linked chats under Sessions."
+              : "Try another search."))
       } else {
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 12) {
@@ -101,8 +101,8 @@ private struct LogEntry: View {
       if !entry.url.isEmpty, let pr = URL(string: entry.url), let checks = URL(string: entry.checks)
       {
         HStack(spacing: 16) {
-          Link("PR №\(pr.lastPathComponent) ↗", destination: pr)
-          Link("Проверки ↗", destination: checks)
+          Link("PR #\(pr.lastPathComponent) ↗", destination: pr)
+          Link("Checks ↗", destination: checks)
         }
       }
     }

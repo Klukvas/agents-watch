@@ -1,81 +1,82 @@
 # Agents Watch
 
-**Сколько агентов сейчас работает, кто ждёт ответа и что осталось сделать?** Счётчик живёт в строке меню macOS. Нажми на него, чтобы увидеть активные задачи, или открой обзор с этапами, историей и расходом токенов.
+**See which agents are running, which ones need you, and what happens next.** Agents Watch puts a live count in the macOS menu bar. Click it for a quick look or open the dashboard to follow each task from development to release.
 
-**[Скачать для Mac ↓](https://github.com/Klukvas/agents-watch/releases/latest/download/Agents-Watch-macOS.zip)** · [Все версии](https://github.com/Klukvas/agents-watch/releases) · [Собрать из исходников](#сборка-из-исходников)
+**[Download for Mac ↓](https://github.com/Klukvas/agents-watch/releases/latest/download/Agents-Watch-macOS.zip)** · [Release notes](https://github.com/Klukvas/agents-watch/releases) · [Build from source](#build-from-source)
 
-macOS 15+ · Apple Silicon и Intel · Интерфейс на русском · Локальная обработка
+macOS 15+ · Apple silicon and Intel · English interface · Local processing
 
-![Пример экрана с тремя задачами, текущими этапами и следующими шагами](docs/preview.png)
+![The Stages tab shows three active tasks, each with a progress bar, the current stage and the next step.](docs/preview.png)
 
-*Пример на вымышленных данных. Для шкалы этапов нужен опубликованный план или доступные сведения о роли исполнителя.*
+*All screenshots use fictional projects and sample data.*
 
-## Установка
+## Install
 
-1. Скачай **Agents-Watch-macOS.zip** по ссылке выше. В архиве **Source code** на странице релиза лежат только исходники.
-2. Распакуй ZIP, перетащи **Agents Watch** в «Программы» и открой оттуда.
-3. Запусти задачу в одном из поддерживаемых инструментов. Через несколько секунд проверь счётчик в верхней строке Mac. Окно обзора можно закрыть.
+1. Download **Agents-Watch-macOS.zip** using the link above. The source archives on the release page contain code only.
+2. Unzip it, drag **Agents Watch** into **Applications**, and open the app. If you're updating, quit the previous version first.
+3. Start a task in any supported tool. The counter should update within a few seconds. You can close the dashboard and keep the menu bar counter running.
 
-Приложение включает собственный Python. Устанавливать Homebrew, SwiftBar или дополнительные службы не нужно.
+The app includes its own Python runtime. You can run it without Homebrew, SwiftBar, or a separate background service.
 
 > [!IMPORTANT]
-> У сборки локальная подпись. Она не проходила нотариальную проверку Apple. Если macOS не может проверить разработчика, убедись, что скачал файл из этого репозитория и доверяешь ему. После первой попытки запуска открой **Системные настройки → Конфиденциальность и безопасность**, найди Agents Watch и выбери **«Всё равно открыть»**. Если система сообщает о вредоносном ПО или повреждении файла, остановись. [Инструкция Apple](https://support.apple.com/ru-ru/102445)
+> The app has an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, confirm that you trust the download and its source. After trying to open it once, go to **System Settings → Privacy & Security** and look for **Open Anyway** next to Agents Watch. Stop if macOS reports malware or a damaged file. [Apple’s guide](https://support.apple.com/en-us/102445)
 
-## Что попадает в счётчик
+## Read the counter
 
-Достаточно одного источника. Программа определяет их автоматически. В настройках можно отключить любой источник или скрыть названия задач в меню перед демонстрацией экрана.
-
-| Источник | Что видно |
+| Indicator | Meaning |
 | --- | --- |
-| Anthropic | Активные сессии инструмента разработки, вложенные агенты и опубликованные планы. Для лимитов и запросов на ответ нужны уже настроенные локальные хуки. |
-| OpenAI | Активные ответы в настольном приложении, дочерние чаты и запуски через команду `exec`. История зависит от доступности локальных баз. |
-| Anysphere | Запуски Agent CLI с `-p` или `--print`. Открытое окно редактора само по себе не считается работающим агентом. |
+| **● 3** | Three workers are active. A parent session with active children doesn't add another worker to the count. |
+| **◆** | At least one session needs your input or approval. |
+| **○ 0** | No active workers are visible. |
 
-**● 3** означает, что работают три исполнителя. Родительская сессия с активными дочерними агентами не прибавляет ещё единицу. **○ 0** означает, что активных запусков не видно. **◆** появляется, когда сессия ждёт ответа.
+One supported source is enough. Agents Watch detects sources automatically. In **Settings**, you can disable individual sources or hide task titles in the menu before sharing your screen.
 
-## Обзор и настройки
+| Source | What the monitor can see |
+| --- | --- |
+| Anthropic | Active coding sessions, child agents and published plans. Usage limits and input requests need the corresponding local hooks. |
+| OpenAI | Active desktop replies, child chats and CLI runs started with `exec`. History depends on the local session databases. |
+| Anysphere | Agent CLI runs using `-p` or `--print`. An idle editor window doesn't count as a worker. |
 
-- **Обзор** показывает активность за 2 часа, 8 часов или сутки. Время параллельных запусков суммируется.
-- **Этапы** показывают текущий шаг и следующий пункт плана. Оценки по роли помечены как ориентировочные.
-- **Расход** группирует измеренные токены по задачам, проектам и исполнителям. Первый замер в чате задаёт точку отсчёта. Разные инструменты учитывают кэш по-разному.
-- **История** позволяет найти запуск за последние 30 дней и отфильтровать ошибки. Ответы в настольных чатах учитываются отдельно.
-- **Фабрика и журнал** появляются при обнаружении совместимых локальных скриптов или журнала. Здесь видны связи сессий, проверки, правки и этапы выпуска. Оркестратор в поставку не входит. Включение раздела вручную не создаёт недостающие события.
+## Explore the dashboard
 
-По умолчанию данные обновляются каждые 5 секунд. Интервал можно изменить на 3, 10 или 30 секунд. Короткий запуск между двумя замерами может остаться незамеченным, если у него нет записи в журнале.
+- **Overview** shows activity over 2, 8 or 24 hours. Agent time adds up across concurrent runs.
+- **Stages** shows the current step and what comes next. If a worker publishes no plan, the app labels any estimate based on its role.
+- **History** lets you search the last 30 days and filter failures by project, model or role. Desktop replies count separately.
+- **Usage** breaks down measured tokens by project, task or worker. The first reading in a chat sets the baseline. Providers account for cached tokens differently.
 
-### Журнал фабрики
+The default refresh interval is five seconds. Choose 3, 5, 10 or 30 seconds in Settings. A short run can fall between refreshes unless the event log captures it.
 
-У карточки товара первое ревью запросило правки. После исправлений повторное ревью прошло, и началась проверка дизайна. В журнале самые свежие события идут первыми.
+### Follow a review in the factory log
 
-![Журнал с двумя раундами ревью карточки товара и текущей проверкой дизайна](docs/factory-log.png)
+Read from the bottom up. The first review of **Product details** requested changes. The worker fixed the issue, passed the second review and started a design check.
 
-### Расход токенов
+![The factory log shows a request for changes, the fix, a passing review and a design check in progress.](docs/factory-log.png)
 
-За семь дней больше всего токенов ушло на витрину магазина. Отдельно видны затраты на правки и доля задач, прошедших проверку с первого раза. Разбивку можно переключить с проектов на задачи или исполнителей.
+### See where tokens went
 
-![Расход за семь дней по пяти проектам, затраты на правки и прогноз лимитов](docs/spending.png)
+The storefront used the most tokens this week. The top row shows how much went into fixes and how many tasks passed their first check. Switch from **Projects** to **Tasks** or **Workers** to see a different breakdown.
 
-*На обоих скриншотах показаны вымышленные проекты и тестовые данные.*
+![Seven days of token usage across five projects, with a first-pass rate and a usage forecast.](docs/spending.png)
 
-## Работа с Morse
+## Connect Morse
 
-[**Morse**](https://github.com/Klukvas/morse) — отдельный скилл для ведения задачи от плана до выпуска. Начиная с версии 4.1, Agents Watch распознаёт его при установке и читает локальный журнал. Обычный счётчик работает и без скилла.
+[**Morse**](https://github.com/Klukvas/morse) is an optional skill that coordinates development, independent reviews and releases. Agents Watch detects its scripts or local event log, then shows **Factory** and **Log**. You can also use the original `factory` installation.
 
-Для изменений интерфейса между ревью и QA появляется **«Дизайн»**. В плане видно, ожидает ли проверка запуска, выполняется ли сейчас, завершилась ли успешно или остановила задачу. Если разработчик меняет код, прошлый результат больше не считается подтверждением. У задач без изменений интерфейса отдельного этапа дизайна нет.
+When a task changes the interface, **Design** appears between review and QA. You can see whether the audit is pending, running, complete or blocked. A new code change clears the previous result. Backend-only tasks skip this stage.
 
-Если раздел не появился, проверь настройку **«Фабрика»** и наличие локальных событий. Прежняя установка `factory` тоже поддерживается.
+If these views are missing, check **Settings → Factory** and confirm that the workflow is writing events. Forcing the views on cannot recreate missing events.
 
-## Данные и приватность
+## Privacy and storage
 
-Монитор читает процессы текущего пользователя, локальные файлы сессий и базы истории. Для определения этапов и расхода он может читать содержимое локальных журналов. Приложение не отправляет их на сервер, не требует ключей API и не меняет настройки агентов.
+Agents Watch reads processes owned by the current user, local session files and history databases. It may read log contents to identify stages and token usage. Processing stays on your Mac. The monitor needs no API keys and leaves agent settings alone.
 
-Сводки и кэш хранятся в `~/Library/Application Support/Agents Watch`. В них могут быть названия задач, проектов и пути к файлам. Уведомления выключены по умолчанию. Скрытие вкладки не удаляет данные.
+Summaries and cached data live in `~/Library/Application Support/Agents Watch`. They may contain task names, project names and file paths. Notifications are off by default. Hiding a tab keeps its history.
 
-Чтобы остановить сбор, выбери **«Выйти»** в меню счётчика. Для удаления перенеси приложение в Корзину. Если история больше не нужна, удали только указанную выше папку сводок.
+To stop collection, choose **Quit** in the menu bar. To uninstall, move the app to the Trash. Delete the summaries folder separately if you also want to remove its history.
 
-## Сборка из исходников
+## Build from source
 
-Нужны Mac, Xcode со Swift 6.2 или новее и доступ к сети при первой сборке. Скрипт использует инструменты Xcode и системный Python для упаковки.
+Use a Mac with Xcode and Swift 6.2 or newer. The first build needs internet access. Packaging uses the Xcode tools and system Python.
 
 ```bash
 git clone https://github.com/Klukvas/agents-watch.git
@@ -84,16 +85,16 @@ cd agents-watch
 open ".build/Agents Watch.app"
 ```
 
-Скрипт загружает пакет Python 3.14.11 с python.org, проверяет SHA-256 и подпись пакета, затем извлекает компоненты без установки в систему. Сборка включает обе архитектуры. Скрипт проверяет подпись приложения, зависимости и запуск сборщика во временном профиле. Установленное приложение в «Программах» он не заменяет.
+The build script downloads Python 3.14.11 from python.org, verifies the package checksum and signature, and extracts the runtime without installing it system-wide. It checks both CPU architectures, the app signature and library dependencies, then runs the collector in a temporary profile. Your copy in Applications stays untouched.
 
-Для запуска тестов сборщика нужен Python 3.10 или новее. Внешних зависимостей у тестов нет.
+Run the collector tests with Python 3.10 or newer. They use only the standard library.
 
 ```bash
 python3 -B -m unittest discover
 ```
 
-Исходники интерфейса лежат в [native](native), сборщика в [agents_watch](agents_watch), упаковки и проверок в [scripts](scripts). Условия лицензии встроенного Python находятся в `Contents/Resources/Python-LICENSE.txt` внутри приложения.
+Browse the [native interface](native), [collector](agents_watch) and [packaging scripts](scripts). The bundled Python license is in `Contents/Resources/Python-LICENSE.txt` inside the app.
 
-## Если счётчик пуст
+## Troubleshooting
 
-Проверь, что нужный источник включён, запусти задачу и дождись следующего обновления. Если число не появилось, [открой issue](https://github.com/Klukvas/agents-watch/issues/new) и укажи версию macOS, процессор, версию инструмента и способ запуска. Не прикладывай полные журналы, ключи или названия частных проектов.
+If the counter stays at zero, check that the source is enabled, start a task and wait for the next refresh. If the task is still missing, [open an issue](https://github.com/Klukvas/agents-watch/issues/new) with your macOS version, processor, tool version and launch method. Leave out complete logs, credentials and private project names.

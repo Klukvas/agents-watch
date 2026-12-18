@@ -53,7 +53,7 @@ class PhaseTests(unittest.TestCase):
 
     def test_exact_plan_with_real_step_names(self):
         p = progress_for(self.g, [self.base, self.advance])
-        self.assertEqual((p.current, p.done, len(p.steps)), ("Разработка", 1, 5))
+        self.assertEqual((p.current, p.done, len(p.steps)), ("Development", 1, 5))
         self.assertEqual(p.data()["steps"][2]["title"], "Verify")
 
     def test_parallel_done_and_reopened_step(self):
@@ -61,50 +61,50 @@ class PhaseTests(unittest.TestCase):
         p = progress_for(self.g, calls)
         self.assertEqual((p.current, p.done), ("QA", 3))
         p = progress_for(self.g, calls + [(PLAN, {"start": 2}, NOW + 2)])
-        self.assertEqual((p.current, p.done), ("Разработка", 1))
+        self.assertEqual((p.current, p.done), ("Development", 1))
         self.assertEqual(p.steps[2][1], "pending")
 
     def test_replacement_does_not_inherit_steps(self):
         p = progress_for(self.g, [self.base, self.advance, plan("Review", "Commit")])
-        self.assertEqual((p.current, p.done, len(p.steps)), ("Ревью", 0, 2))
+        self.assertEqual((p.current, p.done, len(p.steps)), ("Review", 0, 2))
 
     def test_idle_versus_waiting(self):
-        self.assertEqual(progress_for(replace(self.g, is_idle=True), [self.base]).state, "Пауза")
+        self.assertEqual(progress_for(replace(self.g, is_idle=True), [self.base]).state, "Paused")
         self.assertEqual(
-            progress_for(replace(self.g, needs_input="idle"), [self.base]).state, "Ждёт ответа"
+            progress_for(replace(self.g, needs_input="idle"), [self.base]).state, "Waiting for input"
         )
 
     def test_wrap_does_not_forge_success(self):
         calls = [self.base, self.advance, (WRAP, {}, NOW + 2)]
         p = progress_for(replace(self.g, is_idle=True), calls)
-        self.assertEqual((p.state, p.done), ("Итог", 1))
+        self.assertEqual((p.state, p.done), ("Closed", 1))
         self.assertIsNone(progress_for(self.g, calls))
 
     def test_done_after_last_advance(self):
         p = progress_for(self.g, [self.base] + [self.advance] * 5)
-        self.assertEqual((p.state, p.done), ("Готово", 5))
+        self.assertEqual((p.state, p.done), ("Done", 5))
 
     def test_worker_estimate_does_not_claim_earlier_steps(self):
         p = progress_for(tree_from_ps().groups[0], [])
-        self.assertEqual((p.current, p.source, p.done), ("Разработка", "Типовой маршрут", 0))
+        self.assertEqual((p.current, p.source, p.done), ("Development", "Estimated workflow", 0))
         self.assertEqual(p.steps[0][1], "unknown")
-        self.assertEqual(p.steps[3], ("Проверки", "pending"))
+        self.assertEqual(p.steps[3], ("Checks", "pending"))
         self.assertIsNone(progress_for(self.g, []))
 
     def test_audit_role_does_not_invent_qa(self):
         group = tree_from_ps().groups[0]
         audit = replace(group, children=(replace(group.children[0], role="audit"),))
-        self.assertEqual(progress_for(audit, []).source, "Роль без плана")
-        self.assertEqual(progress_for(audit, [self.base]).current, "План")
+        self.assertEqual(progress_for(audit, []).source, "Role only")
+        self.assertEqual(progress_for(audit, [self.base]).current, "Plan")
 
     def test_scripts_belong_to_right_session(self):
         rows = parse_ps(
             "12 1 04:32 1.0 claude\n13 12 00:01 1.2 bash /x/factory/scripts/ship.sh --commit-only\n"
             "14 1 00:01 3.2 bash /x/factory/scripts/integrate.sh /x"
         )
-        self.assertEqual(script_phases(rows, [session(12, "one", "A")]), {"one": "Коммит пакета"})
-        p = progress_for(self.g, [], "Интеграция")
-        self.assertIn(("Проверки после слияния", "pending"), p.steps)
+        self.assertEqual(script_phases(rows, [session(12, "one", "A")]), {"one": "Package commit"})
+        p = progress_for(self.g, [], "Integration")
+        self.assertIn(("Post-merge checks", "pending"), p.steps)
 
     def test_incremental_replay_ignores_partial_lines_and_failed_calls(self):
         with tempfile.TemporaryDirectory() as tmp:

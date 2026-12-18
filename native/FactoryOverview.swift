@@ -16,34 +16,34 @@ struct FactoryOverview: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 15) {
         HStack {
-          Text("Что изменилось").font(.title2.bold())
+          Text("Recent activity").font(.title2.bold())
           Spacer()
-          Picker("Период", selection: $hours) {
-            Text("2 ч").tag(2)
-            Text("8 ч").tag(8)
-            Text("Сутки").tag(24)
+          Picker("Period", selection: $hours) {
+            Text("2 h").tag(2)
+            Text("8 h").tag(8)
+            Text("24 h").tag(24)
           }.pickerStyle(.segmented).labelsHidden().fixedSize()
         }
         HStack(spacing: 10) {
           Figure(
-            title: "Завершено", value: history.count(where: \.completed).formatted(), color: .teal)
+            title: "Completed", value: history.count(where: \.completed).formatted(), color: .teal)
           Figure(
-            title: "Ошибки", value: history.count(where: \.failed).formatted(),
+            title: "Failures", value: history.count(where: \.failed).formatted(),
             color: history.contains(where: \.failed) ? .red : .primary)
-          Figure(title: "Исправления", value: recent.count(where: \.fix).formatted())
-          Figure(title: "Выложено", value: recent.count(where: \.deployed).formatted())
+          Figure(title: "Fixes", value: recent.count(where: \.fix).formatted())
+          Figure(title: "Deployed", value: recent.count(where: \.deployed).formatted())
         }.help(
-          "Завершения и ошибки учитывают запуски и ответы в чатах. Исправления и успешные выкладки берутся из журнала фабрики."
+          "Completed runs and failures include chat replies. Fixes and deployments come from the factory log."
         )
         if !factory.logging {
-          Label("Внешний журнал фабрики приостановлен", systemImage: "pause.circle")
+          Label("External logging paused", systemImage: "pause.circle")
             .foregroundStyle(.orange)
         }
         if visible.isEmpty {
-          Label("Нет сигналов, требующих внимания", systemImage: "checkmark.circle")
+          Label("Nothing needs attention", systemImage: "checkmark.circle")
             .foregroundStyle(.secondary)
         } else {
-          Text("Требует внимания · \(visible.count)").font(.headline)
+          Text("Needs attention · \(visible.count)").font(.headline)
           ForEach(visible) { item in
             HStack(spacing: 10) {
               Image(
@@ -58,15 +58,15 @@ struct FactoryOverview: View {
               }
               Spacer()
               if item.id.hasPrefix("ask:"), let url = URL(string: "claude://code/needs-input") {
-                Link("Ответить", destination: url)
+                Link("Reply", destination: url)
               }
             }
           }
         }
         Divider()
-        Text("Задачи и исполнители").font(.title3.bold())
+        Text("Tasks and workers").font(.title3.bold())
         if factory.tree.isEmpty {
-          Text("Пока нет сессий фабрики с планом или исполнителями.").foregroundStyle(.secondary)
+          Text("No sessions with a plan or active workers yet.").foregroundStyle(.secondary)
         }
         ForEach(factory.tree) { row in
           HStack(alignment: .top, spacing: 9) {

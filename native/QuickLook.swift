@@ -10,12 +10,12 @@ struct QuickLook: View {
       HStack {
         Label("Agents Watch", systemImage: "waveform.path.ecg").font(.headline)
         Spacer()
-        Button("Настройки", systemImage: "gearshape") { open(true) }
+        Button("Settings", systemImage: "gearshape") { open(true) }
           .labelStyle(.iconOnly).buttonStyle(.borderless)
       }
       if let report = monitor.report {
         HStack {
-          Text("Сейчас работают").foregroundStyle(.secondary)
+          Text("Running now").foregroundStyle(.secondary)
           Spacer()
           Text(report.count.formatted()).font(.title2.bold()).monospacedDigit().foregroundStyle(
             .teal)
@@ -41,7 +41,7 @@ struct QuickLook: View {
           monitor.options.limits || (!$0.id.hasPrefix("limit:") && !$0.id.hasPrefix("quota:"))
         }
         if !visible.isEmpty {
-          Label("Требуют внимания · \(visible.count)", systemImage: "bell.badge")
+          Label("Needs attention · \(visible.count)", systemImage: "bell.badge")
             .foregroundStyle(.orange)
         }
         if monitor.options.limits {
@@ -54,12 +54,12 @@ struct QuickLook: View {
           }
         }
       }
-      if monitor.error { Text("Нет обновлений").foregroundStyle(.orange) }
+      if monitor.error { Text("Updates paused").foregroundStyle(.orange) }
       Divider()
       HStack {
-        Button("Открыть обзор") { open(false) }.buttonStyle(.borderedProminent)
+        Button("Open dashboard") { open(false) }.buttonStyle(.borderedProminent)
         Spacer()
-        Button("Выйти") { NSApplication.shared.terminate(nil) }
+        Button("Quit") { NSApplication.shared.terminate(nil) }
       }
     }.padding(17).frame(width: 332)
   }

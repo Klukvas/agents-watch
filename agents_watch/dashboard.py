@@ -14,30 +14,30 @@ from .usage import usage_text
 
 FAILURES = {"timeout", "failed", "violation", "rejected"}
 RESULTS = {
-    "changes": "С правками",
-    "rejected": "Отклонено",
-    "done": "Завершено",
-    "failed": "Ошибка",
-    "violation": "Нарушение",
-    "timeout": "Тайм-аут",
-    "interrupted": "Прервано",
-    "unknown": "Нет результата",
-    "no quota": "Нет квоты",
+    "changes": "Changes requested",
+    "rejected": "Rejected",
+    "done": "Completed",
+    "failed": "Failed",
+    "violation": "Policy violation",
+    "timeout": "Timed out",
+    "interrupted": "Interrupted",
+    "unknown": "No result",
+    "no quota": "No quota",
 }
 STAGES = {
-    "dev": "Разработка",
+    "dev": "Development",
     "qa": "QA",
     "live": "QA",
-    "design": "Дизайн",
-    "ui-audit": "Дизайн",
-    "verify": "Проверка",
-    "audit": "Аудит",
-    "plan": "Планирование",
-    "review": "Ревью",
-    "ship": "Выпуск",
-    "deploy": "Деплой",
+    "design": "Design",
+    "ui-audit": "Design",
+    "verify": "Verification",
+    "audit": "Audit",
+    "plan": "Planning",
+    "review": "Review",
+    "ship": "Release",
+    "deploy": "Deploy",
 }
-LABELS = {"week": "неделя", "5h": "5 ч", "spend": "расходы"}
+LABELS = {"week": "weekly", "5h": "5 h", "spend": "spending"}
 
 
 def period_events(snapshot, days=1, state_dir=STATE_DIR, enabled=KINDS):
@@ -72,8 +72,8 @@ def period_events(snapshot, days=1, state_dir=STATE_DIR, enabled=KINDS):
 def duration(seconds):
     m, s = divmod(max(0, int(seconds)), 60)
     if m >= 60:
-        return f"{m // 60} ч {m % 60:02} мин"
-    return f"{m} мин" if m else f"{s} с"
+        return f"{m // 60} h {m % 60:02} min"
+    return f"{m} min" if m else f"{s} s"
 
 
 def clock(ts, now):
@@ -90,19 +90,19 @@ def limits(snapshot):
         if info and info.windows:
             for w in info.windows:
                 label = LABELS.get(w.label, w.label)
-                detail = "сброс " + clock(w.resets_at, snapshot.now)
+                detail = "resets " + clock(w.resets_at, snapshot.now)
                 percent = w.percent
                 if snapshot.now >= w.resets_at:
-                    detail, percent = "окно обновилось", None
+                    detail, percent = "window reset", None
                 if info.captured_at and snapshot.now - info.captured_at > 3600:
-                    detail += " · данные за " + clock(info.captured_at, snapshot.now)
+                    detail += " · as of " + clock(info.captured_at, snapshot.now)
                 rows.append(
                     dict(name=kind.capitalize(), label=label, percent=percent, detail=detail)
                 )
         elif kind not in snapshot.quotas:
-            detail = "ждём данные" if kind == "claude" else "нет данных"
+            detail = "waiting for data" if kind == "claude" else "no data"
             if kind == "cursor":
-                detail = "процент недоступен"
+                detail = "percentage unavailable"
             rows.append(dict(name=kind.capitalize(), label="", percent=None, detail=detail))
         if snapshot.quotas.get(kind, 0) > snapshot.now:
             rows.append(
@@ -110,7 +110,7 @@ def limits(snapshot):
                     name=kind.capitalize(),
                     label="",
                     percent=None,
-                    detail="нет квоты до " + clock(snapshot.quotas[kind], snapshot.now),
+                    detail="no quota until " + clock(snapshot.quotas[kind], snapshot.now),
                 )
             )
     return rows
@@ -127,30 +127,30 @@ def group_url(group):
 
 def summary(group, now):
     if group.needs_input:
-        what = "Нужно разрешение" if group.needs_input == "permission" else "Ждёт ответа"
+        what = "Approval required" if group.needs_input == "permission" else "Waiting for input"
         return what + (" · " + duration(now - group.needs_at) if group.needs_at else "")
     if group.children:
         n = sum(not node.children for node in iter_nodes(group.children))
-        return f"Исполнителей · {n}"
+        return f"Workers · {n}"
     if group.is_idle:
-        return "В покое"
+        return "Idle"
     return "Claude" + (" · " + format_elapsed(now - group.since) if group.since else "")
 
 
 def node_state(node):
     if node.state == "starting":
-        return "запуск"
+        return "starting"
     if node.timeout_fraction and node.timeout_fraction >= 0.9:
-        return f"тайм-аут {node.timeout_fraction:.0%}"
+        return f"timeout {node.timeout_fraction:.0%}"
     if node.quiet_seconds and node.quiet_seconds >= 180:
-        return "без обновлений " + duration(node.quiet_seconds)
+        return "no updates for " + duration(node.quiet_seconds)
     if node.children:
-        return "координация"
+        return "coordinating"
     return ""
 
 
 def group_title(g):
-    return "Другие процессы" if g.key == OTHER_GROUP_KEY else g.title
+    return "Other processes" if g.key == OTHER_GROUP_KEY else g.title
 
 
 def detail_row(n, depth):
@@ -208,14 +208,14 @@ def history_row(e, i):
         id=f"{e['ts']}-{e.get('id', i)}",
         time=e["ts"],
         provider=clean_text(e.get("kind", "")).capitalize(),
-        title=clean_text(label or e.get("label") or "Без названия")[:120],
+        title=clean_text(label or e.get("label") or "Untitled")[:120],
         project=clean_text(
             e.get("project", "") if e.get("id", "").startswith("sub:") else e.get("label", "")
         )[:80],
         model=clean_text(e.get("model", "")),
         role=STAGES.get(role, role),
         seconds=max(0, e.get("duration") or 0),
-        result=RESULTS.get(result, "Нет результата"),
+        result=RESULTS.get(result, "No result"),
         failed=result in FAILURES,
         completed=result == "done",
         url="codex://threads/" + thread if UUID_SHAPE.fullmatch(thread) else "",

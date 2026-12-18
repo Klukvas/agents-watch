@@ -75,7 +75,7 @@ class FactoryTest(unittest.TestCase):
             worker(6, verdict="fail", effort="high"),
         ]
         data = factory_view(snapshot(seq), [])
-        self.assertIn("Лимит", data["issues"][0]["detail"])
+        self.assertIn("Retry limit", data["issues"][0]["detail"])
         self.assertIn("medium → high", data["timeline"][0]["detail"])
         self.assertEqual(data["timeline"][0]["round"], 2)
         self.assertEqual(sum(r["fix"] for r in data["timeline"]), 2)
@@ -84,7 +84,7 @@ class FactoryTest(unittest.TestCase):
         )
         data = factory_view(snapshot(seq), [])
         self.assertEqual(len(data["issues"]), 1)
-        self.assertIn("QA · правка 1/3", data["timeline"][0]["label"])
+        self.assertIn("QA · fix 1/3", data["timeline"][0]["label"])
 
     def test_parallel_reviews(self):
         events = [
@@ -93,7 +93,7 @@ class FactoryTest(unittest.TestCase):
         ]
         issues = factory_view(snapshot(events), [])["issues"]
         self.assertEqual(len(issues), 3)
-        self.assertFalse(any("Лимит" in i["detail"] for i in issues))
+        self.assertFalse(any("Retry limit" in i["detail"] for i in issues))
 
     def test_release(self):
         url = "https://github.com/x/y/pull/42"
@@ -113,14 +113,14 @@ class FactoryTest(unittest.TestCase):
         data = factory_view(snapshot(events), [])
         item = data["timeline"][0]
         self.assertFalse(item["deployed"])
-        self.assertIn("Откат не удался", data["issues"][0]["detail"])
+        self.assertIn("Rollback failed", data["issues"][0]["detail"])
         self.assertEqual(item["checks"], url + "/checks")
         events[-1]["url"] = "file:///tmp/x"
         self.assertFalse(factory_view(snapshot(events), [])["timeline"][0]["url"])
 
     def test_plan_privacy_and_delta(self):
         plan = Progress(
-            "session:s", "private title", (("private info", "in_progress"),), "", "В работе", NOW
+            "session:s", "private title", (("private info", "in_progress"),), "", "In progress", NOW
         )
         snap = snapshot(progress=[plan], meters=(("s", "claude", "/path/app", 900),))
         with tempfile.TemporaryDirectory() as tmp:
@@ -146,7 +146,7 @@ class FactoryTest(unittest.TestCase):
         groups = [Group("session:" + s, s, "app", True, (), session_id=s) for s in ("a", "b", "c")]
         plans = [
             Progress("session:" + s, s, (), "", state, NOW - 600)
-            for s, state in [("a", "Итог"), ("b", "Итог"), ("c", "Пауза")]
+            for s, state in [("a", "Closed"), ("b", "Closed"), ("c", "Paused")]
         ]
         view = factory_view(snapshot(groups=groups, parents={"c": "b"}, progress=plans), [])
         self.assertEqual([r["id"] for r in view["tree"]], ["b", "c", "a"])
@@ -170,7 +170,7 @@ class FactoryTest(unittest.TestCase):
             dict(kind="limit", event="codex", label="5h", percent=p, ts=NOW - i, reset=reset)
             for i, p in [(2000, 81), (1000, 86), (0, 92)]
         ]
-        self.assertIn("мин", forecast(snapshot(seq, limits=limits))[0])
+        self.assertIn("min", forecast(snapshot(seq, limits=limits))[0])
         self.assertFalse(forecast(snapshot(seq[1:], limits=limits)))
         seq[0]["reset"] -= 10000
         self.assertFalse(forecast(snapshot(seq, limits=limits)))
@@ -179,7 +179,7 @@ class FactoryTest(unittest.TestCase):
         groups = [Group("session:" + s, s, "app", True, (), session_id=s) for s in ("a", "b")]
         plans = [
             Progress("session:" + s, s, (), "", state, NOW - 600)
-            for s, state in [("a", "Пауза"), ("b", "Итог")]
+            for s, state in [("a", "Paused"), ("b", "Closed")]
         ]
         snap = snapshot(groups=groups, parents={"b": "a"}, progress=plans)
         view = factory_view(snap, [])
@@ -187,4 +187,4 @@ class FactoryTest(unittest.TestCase):
         self.assertEqual([r["level"] for r in view["tree"]], [0, 1])
         self.assertIn("1/1", view["tree"][0]["detail"])
         updated = replace(snap, stream=[dict(worker(1, verdict="pass"), session="b")])
-        self.assertIn("слияние", factory_view(updated, [])["issues"][0]["detail"])
+        self.assertIn("merge", factory_view(updated, [])["issues"][0]["detail"])

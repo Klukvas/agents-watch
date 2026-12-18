@@ -14,7 +14,7 @@ class DashboardTests(unittest.TestCase):
         levels = {n["id"]: n["level"] for n in row["nodes"]}
         self.assertEqual(levels["sub:manager"], 0)
         self.assertEqual(levels["sub:leaf"], 1)
-        self.assertEqual(row["status"], "Исполнителей · 2")
+        self.assertEqual(row["status"], "Workers · 2")
 
     def test_panel_serializes_all_active_workers(self):
         tree = tree_from_ps()

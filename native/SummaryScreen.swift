@@ -14,23 +14,23 @@ struct SummaryScreen: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 16) {
         HStack {
-          Text("Активность").font(.title2.bold())
+          Text("Activity").font(.title2.bold())
           Spacer()
-          Picker("Период", selection: $hours) {
-            Text("2 ч").tag(2)
-            Text("8 ч").tag(8)
-            Text("Сутки").tag(24)
+          Picker("Period", selection: $hours) {
+            Text("2 h").tag(2)
+            Text("8 h").tag(8)
+            Text("24 h").tag(24)
           }.pickerStyle(.segmented).labelsHidden().fixedSize()
         }
         HStack(spacing: 10) {
           Figure(
-            title: "Завершено", value: recent.count(where: \.completed).formatted(), color: .teal)
-          Figure(title: "Ошибки", value: failed.formatted(), color: failed > 0 ? .red : .primary)
+            title: "Completed", value: recent.count(where: \.completed).formatted(), color: .teal)
+          Figure(title: "Failures", value: failed.formatted(), color: failed > 0 ? .red : .primary)
           Figure(
-            title: "Время агентов", value: Report.duration(recent.reduce(0) { $0 + $1.seconds }))
-        }.help("По завершённым запускам и ответам. Время параллельной работы суммируется.")
+            title: "Agent time", value: Report.duration(recent.reduce(0) { $0 + $1.seconds }))
+        }.help("Based on completed runs and replies. Overlapping runs count separately.")
         if !issues.isEmpty {
-          Text("Требует внимания").font(.headline)
+          Text("Needs attention").font(.headline)
           ForEach(issues) { issue in
             Label(issue.title + " · " + issue.detail, systemImage: "exclamationmark.circle")
               .foregroundStyle(issue.severity > 1 ? Color.red : .orange)
@@ -38,7 +38,7 @@ struct SummaryScreen: View {
           Divider()
         }
         if !report.counts.isEmpty {
-          Text("Источники").font(.headline)
+          Text("Sources").font(.headline)
           ForEach(report.counts.keys.sorted(), id: \.self) { source in
             let count = report.counts[source, default: 0]
             let finished = recent.count { $0.provider.lowercased() == source }
@@ -52,18 +52,18 @@ struct SummaryScreen: View {
                   source == "cursor"
                     ? "Cursor Agent CLI" : source == "claude" ? "Claude Code" : "Codex"
                 ).bold()
-                Text("Запусков и ответов за период · \(finished)")
+                Text("Runs and replies in this period · \(finished)")
                   .font(.subheadline).foregroundStyle(.secondary)
               }
               Spacer()
-              Text(count == 0 ? "В покое" : "Работают · \(count)")
+              Text(count == 0 ? "Idle" : "Running · \(count)")
                 .foregroundStyle(count == 0 ? Color.secondary : .teal)
             }
           }
         }
         if options.history && !recent.isEmpty {
           Divider()
-          Text("Последние результаты").font(.headline)
+          Text("Latest results").font(.headline)
           ForEach(recent.prefix(8)) { run in
             HStack(spacing: 10) {
               Image(
@@ -82,11 +82,11 @@ struct SummaryScreen: View {
           }
         } else if report.count == 0 && recent.isEmpty {
           ContentUnavailableView(
-            "Жду запуска агентов", systemImage: "waveform.path.ecg",
+            "Waiting for agents", systemImage: "waveform.path.ecg",
             description: Text(
               options.claude || options.codex || options.cursor
-                ? "Запусти задачу в Claude Code, Codex Desktop, codex exec или Cursor Agent CLI. Счётчик обновится автоматически."
-                : "Включи хотя бы один источник в настройках."))
+                ? "Start a task in Claude Code, Codex Desktop, codex exec or Cursor Agent CLI. The counter updates automatically."
+                : "Enable at least one source in Settings."))
         }
       }.padding(22)
     }

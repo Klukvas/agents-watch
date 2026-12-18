@@ -15,23 +15,23 @@ struct Dashboard: View {
         }
       } else if monitor.error {
         ContentUnavailableView(
-          "Не удалось прочитать данные", systemImage: "exclamationmark.triangle",
+          "Could not load data", systemImage: "exclamationmark.triangle",
           description: Text(
-            "Проверь, что приложение целиком скопировано в «Программы», и нажми «Обновить»."))
+            "Copy the entire app to Applications and click Refresh."))
       } else {
-        ProgressView("Получаю данные…")
+        ProgressView("Loading data…")
       }
     }
     .frame(minWidth: 845, minHeight: 540)
     .toolbar {
-      if monitor.error { Text("Нет обновлений").foregroundStyle(.orange) }
+      if monitor.error { Text("Updates paused").foregroundStyle(.orange) }
       if let report = monitor.report {
         Text(Date(timeIntervalSince1970: report.time), style: .time).foregroundStyle(.secondary)
       }
-      Button("Обновить", systemImage: "arrow.clockwise") {
+      Button("Refresh", systemImage: "arrow.clockwise") {
         Task { await monitor.refresh() }
       }.keyboardShortcut("r")
-      Button("Настройки", systemImage: "gearshape") { monitor.showPreferences = true }
+      Button("Settings", systemImage: "gearshape") { monitor.showPreferences = true }
     }
     .sheet(isPresented: $monitor.showPreferences) { Preferences(monitor: monitor) }
   }

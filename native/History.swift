@@ -12,31 +12,31 @@ struct History: View {
     let data = Overview(report, span: span, query: query, onlyErrors: errors)
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Text("История запусков").font(.title2.bold())
+        Text("Run history").font(.title2.bold())
         Spacer()
-        Picker("Период", selection: $span) {
-          Text("Сегодня").tag(1)
-          Text("7 дней").tag(7)
-          Text("30 дней").tag(30)
+        Picker("Period", selection: $span) {
+          Text("Today").tag(1)
+          Text("7 days").tag(7)
+          Text("30 days").tag(30)
         }.labelsHidden().pickerStyle(.segmented).fixedSize()
       }
       HStack(spacing: 24) {
-        metric("Завершено", data.completed.formatted(), .teal)
-        metric("Ошибки", data.failures.formatted(), data.failures > 0 ? .red : .primary)
-        metric("Прочие", data.other.formatted(), .secondary)
-          .help("Прерванные, без квоты или без подтверждённого результата")
-        metric("Время агентов", data.duration, .primary)
+        metric("Completed", data.completed.formatted(), .teal)
+        metric("Failures", data.failures.formatted(), data.failures > 0 ? .red : .primary)
+        metric("Other", data.other.formatted(), .secondary)
+          .help("Interrupted, out of quota or missing a confirmed result")
+        metric("Agent time", data.duration, .primary)
       }
       if span > 1 {
         Chart(data.days) { day in
           BarMark(
-            x: .value("Дата", day.date, unit: .day),
-            y: .value("Без ошибки", day.count - day.failures)
+            x: .value("Date", day.date, unit: .day),
+            y: .value("No failure", day.count - day.failures)
           )
           .foregroundStyle(.teal.gradient)
           BarMark(
-            x: .value("Дата", day.date, unit: .day),
-            y: .value("Ошибки", day.failures)
+            x: .value("Date", day.date, unit: .day),
+            y: .value("Failures", day.failures)
           ).foregroundStyle(.red)
         }
         .chartXSelection(value: $selectedDay)
@@ -48,7 +48,7 @@ struct History: View {
           {
             HStack(spacing: 6) {
               Text(day.date, format: .dateTime.day().month(.twoDigits))
-              Text("·  Всего \(day.count)  ·  Ошибок \(day.failures)")
+              Text("·  Total \(day.count)  ·  Failures \(day.failures)")
             }
             .padding(6).background(.regularMaterial, in: .rect(cornerRadius: 8))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -63,18 +63,18 @@ struct History: View {
         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
         .frame(height: 110)
         .onChange(of: span) { selectedDay = nil }
-        .help("Все окончания запусков по дням. Красный сегмент обозначает ошибки.")
+        .help("Runs by completion date. Red indicates failures.")
       }
       HStack {
-        TextField("Чат, проект, роль или модель", text: $query)
+        TextField("Chat, project, role or model", text: $query)
           .textFieldStyle(.roundedBorder)
-        Menu("Фильтры", systemImage: "line.3.horizontal.decrease") {
-          Button("Сбросить фильтры") {
+        Menu("Filters", systemImage: "line.3.horizontal.decrease") {
+          Button("Clear filters") {
             query = ""
             errors = false
           }
           Divider()
-          ForEach(["Проект", "Модель", "Роль"], id: \.self) { name in
+          ForEach(["Project", "Model", "Role"], id: \.self) { name in
             Menu(name) {
               ForEach(suggestions(name), id: \.self) { value in
                 Button(value) { query = value }
@@ -82,12 +82,12 @@ struct History: View {
             }
           }
         }
-        .labelStyle(.iconOnly).fixedSize().help("Выбрать проект, модель или роль")
-        Toggle("Только ошибки", isOn: $errors).toggleStyle(.button)
+        .labelStyle(.iconOnly).fixedSize().help("Choose project, model or role")
+        Toggle("Failures only", isOn: $errors).toggleStyle(.button)
       }
       if data.runs.isEmpty {
         ContentUnavailableView(
-          errors ? "Ошибок нет" : "Нет запусков",
+          errors ? "No failures" : "No runs",
           systemImage: errors ? "checkmark.circle" : "magnifyingglass")
       } else {
         ScrollView {
@@ -119,7 +119,7 @@ struct History: View {
         }
       }
       Text(
-        "В «Прочие» входят прерванные запуски, запуски без квоты и без результата. Ответы в чатах учитываются отдельно. Время агентов суммируется."
+        "Other includes interrupted runs, quota limits and missing results. Chat replies count separately. Agent time is cumulative."
       )
       .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }.padding(22)
@@ -128,8 +128,8 @@ struct History: View {
   private func suggestions(_ name: String) -> [String] {
     let values = report.history.map { row in
       switch name {
-      case "Проект": row.project
-      case "Модель": row.model
+      case "Project": row.project
+      case "Model": row.model
       default: row.role
       }
     }

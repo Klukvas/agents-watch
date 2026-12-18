@@ -6,10 +6,10 @@ struct PlanCard: View {
 
   private var color: Color {
     switch plan.state {
-    case "В работе": .blue
-    case "Готово": .teal
-    case "Блокировка": .red
-    case "Пауза", "Ждёт ответа": .orange
+    case "In progress": .blue
+    case "Done": .teal
+    case "Blocked": .red
+    case "Paused", "Waiting for input": .orange
     default: .secondary
     }
   }
@@ -34,37 +34,37 @@ struct PlanCard: View {
       }.font(.subheadline).foregroundStyle(.secondary)
       StageScale(plan: plan)
       if !plan.closed {
-        if !plan.active.isEmpty || plan.current != "Следующий шаг" {
-          let prefix = plan.state == "Пауза" ? "Последний этап" : "Сейчас"
+        if !plan.active.isEmpty || plan.current != "Next step" {
+          let prefix = plan.state == "Paused" ? "Last stage" : "Now"
           Label(
             "\(prefix) · \(plan.current)",
-            systemImage: plan.state == "Пауза" ? "pause.circle.fill" : "arrow.right.circle.fill"
+            systemImage: plan.state == "Paused" ? "pause.circle.fill" : "arrow.right.circle.fill"
           )
           .foregroundStyle(color).bold()
           ForEach(plan.active) { step in
             if step.title != plan.current {
-              Text("По плану · " + step.title).fixedSize(horizontal: false, vertical: true)
+              Text("Planned · " + step.title).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             }
           }
         }
         if let next = plan.pending.first {
-          Text("Далее · " + next.title).foregroundStyle(.secondary)
+          Text("Next · " + next.title).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         if plan.estimated {
           Text(
-            plan.source == "Роль без плана"
-              ? "По роли нельзя определить остальные шаги."
-              : "Этап определён по процессу. Порядок следующих шагов может измениться."
+            plan.source == "Role only"
+              ? "The role alone cannot show the remaining steps."
+              : "Stage inferred from a running process. Later steps may change."
           )
           .foregroundStyle(.secondary).font(.footnote)
         }
       } else if plan.done < plan.steps.count {
-        Text("Сессия подвела итог. Часть шагов осталась без отметки.")
+        Text("Session closed. Some steps were left unchecked.")
           .foregroundStyle(.secondary).font(.subheadline)
       }
-      DisclosureGroup("Все этапы", isExpanded: $expanded) {
+      DisclosureGroup("All stages", isExpanded: $expanded) {
         VStack(alignment: .leading, spacing: 10) {
           ForEach(plan.steps) { step in
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -85,20 +85,20 @@ struct PlanCard: View {
   @ViewBuilder private func icon(_ step: TaskPlan.Step) -> some View {
     switch step.status {
     case "completed":
-      Image(systemName: "checkmark.circle.fill").foregroundStyle(.teal).accessibilityLabel("Готово")
+      Image(systemName: "checkmark.circle.fill").foregroundStyle(.teal).accessibilityLabel("Done")
     case _ where plan.closed:
       Image(systemName: "minus.circle").foregroundStyle(.secondary).accessibilityLabel(
-        "Нет отметки")
+        "Unchecked")
     case "blocked":
       Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).accessibilityLabel(
-        "Блокировка")
+        "Blocked")
     case "in_progress":
       Image(systemName: "arrow.right.circle.fill").foregroundStyle(color).accessibilityLabel(
         plan.state)
     case "unknown":
       Image(systemName: "questionmark.circle").foregroundStyle(.secondary).accessibilityLabel(
-        "Не подтверждено")
-    default: Image(systemName: "circle").foregroundStyle(.secondary).accessibilityLabel("Впереди")
+        "Unconfirmed")
+    default: Image(systemName: "circle").foregroundStyle(.secondary).accessibilityLabel("Upcoming")
     }
   }
 }

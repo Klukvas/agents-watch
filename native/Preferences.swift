@@ -8,34 +8,34 @@ struct Preferences: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Text("Настройки").font(.title2.bold())
+        Text("Settings").font(.title2.bold())
         Spacer()
-        Button("Готово") { dismiss() }.keyboardShortcut(.defaultAction)
+        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }.padding(.horizontal, 22).padding(.top, 18)
       Form {
-        Section("Источники") {
+        Section("Sources") {
           source("Claude Code", "claude", $monitor.options.claude)
-          source("Codex · Desktop и exec", "codex", $monitor.options.codex)
+          source("Codex · Desktop and exec", "codex", $monitor.options.codex)
           source("Cursor · Agent CLI", "cursor", $monitor.options.cursor)
-          Picker("Фабрика", selection: $monitor.options.factory) {
-            Text("Авто").tag("auto")
-            Text("Показывать").tag("on")
-            Text("Скрыть").tag("off")
+          Picker("Factory", selection: $monitor.options.factory) {
+            Text("Auto").tag("auto")
+            Text("Show").tag("on")
+            Text("Hide").tag("off")
           }.pickerStyle(.segmented)
           Text(
-            "В режиме «Авто» разделы фабрики видны при наличии её скриптов или журнала. Настройки агентов не меняются."
+            "Auto shows factory views when it detects the scripts or log. Agent settings stay unchanged."
           )
           .font(.footnote).foregroundStyle(.secondary)
         }
-        Section("Вид и обновление") {
-          Picker("Обновлять каждые", selection: $monitor.options.seconds) {
-            ForEach([3, 5, 10, 30], id: \.self) { Text("\($0) с").tag($0) }
+        Section("Display and refresh") {
+          Picker("Refresh every", selection: $monitor.options.seconds) {
+            ForEach([3, 5, 10, 30], id: \.self) { Text("\($0) s").tag($0) }
           }
-          Toggle("Названия задач в меню", isOn: $monitor.options.titles)
-          Toggle("Лимиты при наличии данных", isOn: $monitor.options.limits)
-          Toggle("Расход токенов", isOn: $monitor.options.tokens)
-          Toggle("Раздел «История»", isOn: $monitor.options.history)
-          Toggle("Уведомления об ошибках и запросах", isOn: $monitor.options.notify)
+          Toggle("Show task titles in the menu", isOn: $monitor.options.titles)
+          Toggle("Show limits when available", isOn: $monitor.options.limits)
+          Toggle("Token usage", isOn: $monitor.options.tokens)
+          Toggle("Show history", isOn: $monitor.options.history)
+          Toggle("Notify me about failures and requests", isOn: $monitor.options.notify)
             .onChange(of: monitor.options.notify) {
               if monitor.options.notify {
                 Task {
@@ -47,13 +47,13 @@ struct Preferences: View {
               }
             }
           if denied {
-            Text("Разреши уведомления для Agents Watch в настройках macOS.").foregroundStyle(
+            Text("Allow notifications for Agents Watch in System Settings.").foregroundStyle(
               .orange)
           }
         }
-        Section("Локальные данные") {
+        Section("Local data") {
           Text(
-            "Монитор читает процессы и локальные файлы сессий. Сводки за 30 дней остаются на этом Mac. Скрытие разделов не удаляет историю. Для запросов и лимитов Claude Code нужны подключённые хуки."
+            "The monitor reads processes and local session files. It keeps 30 days of summaries on this Mac. Hiding a section keeps its history. Input requests and limits require the corresponding hooks."
           )
           .font(.footnote).foregroundStyle(.secondary)
         }
@@ -66,7 +66,7 @@ struct Preferences: View {
       HStack {
         Text(label)
         Spacer()
-        Text(monitor.report?.available.contains(key) == true ? "Обнаружен" : "Нет данных")
+        Text(monitor.report?.available.contains(key) == true ? "Detected" : "No data")
           .font(.subheadline).foregroundStyle(.secondary)
       }
     }.accessibilityLabel(label)

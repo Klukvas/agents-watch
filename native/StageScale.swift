@@ -8,7 +8,7 @@ struct StageScale: View {
     case "completed": .teal
     case _ where plan.closed: .secondary.opacity(0.25)
     case "blocked": .red
-    case "in_progress": plan.state == "В работе" ? .blue : .orange
+    case "in_progress": plan.state == "In progress" ? .blue : .orange
     case "unknown": .secondary.opacity(0.4)
     default: .secondary.opacity(0.16)
     }
@@ -25,7 +25,7 @@ struct StageScale: View {
     }
     .frame(height: 7)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Прогресс")
+    .accessibilityLabel("Progress")
     .accessibilityValue(plan.summary + ". " + plan.current)
   }
 }

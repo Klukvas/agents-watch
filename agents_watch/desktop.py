@@ -73,7 +73,7 @@ def desktop_data(now, days=1, folder=HOME):
             }
             return read_turns(history, threads, since, now)
     except (sqlite3.Error, OSError, TypeError, ValueError):
-        return (), [], "Нет данных о чатах Codex"
+        return (), [], "Desktop chat data unavailable"
 
 
 def read_turns(history, threads, since, now):
@@ -81,14 +81,14 @@ def read_turns(history, threads, since, now):
     for sid, thread in threads.items():
         root = root_of(sid, threads)
         owner = threads.get(root, thread)
-        title = clean_text(owner["name"] or "Чат Codex")[:100]
+        title = clean_text(owner["name"] or "Desktop chat")[:100]
         project = clean_text(os.path.basename(owner["cwd"] or ""))
         if project.startswith("new-chat-"):
             project = ""
         role = (
             thread["agent_nickname"]
             or os.path.basename(thread["agent_path"] or "")
-            or ("Агент" if thread["parent"] else "Чат")
+            or ("Agent" if thread["parent"] else "Chat")
         )
         model = clean_text(thread["model"] or "Codex")
         effort = clean_text(thread["reasoning_effort"] or "")

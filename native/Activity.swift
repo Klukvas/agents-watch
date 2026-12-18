@@ -10,19 +10,19 @@ struct Activity: View {
     let active = report.sessions.filter { !$0.idle }
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Label("Сейчас", systemImage: "waveform.path.ecg").font(.title2.bold())
+        Label("Now", systemImage: "waveform.path.ecg").font(.title2.bold())
         Spacer()
         Text(report.count.formatted()).font(.title.bold()).foregroundStyle(.teal)
       }
       if report.waiting > 0 {
-        Label("Ждут ответа · \(report.waiting)", systemImage: "bubble.left.fill")
+        Label("Waiting for input · \(report.waiting)", systemImage: "bubble.left.fill")
           .foregroundStyle(.orange).bold()
       }
       if !report.warning.isEmpty {
         Label(report.warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
       }
       if active.isEmpty && report.warning.isEmpty {
-        Label("Нет активных запусков", systemImage: "moon").foregroundStyle(.secondary)
+        Label("No active runs", systemImage: "moon").foregroundStyle(.secondary)
       }
       ForEach(active) { session in
         VStack(alignment: .leading, spacing: 7) {
@@ -64,7 +64,7 @@ struct Activity: View {
         Divider()
       }
       if !idle.isEmpty {
-        DisclosureGroup("В покое · \(idle.count)", isExpanded: $showIdle) {
+        DisclosureGroup("Idle · \(idle.count)", isExpanded: $showIdle) {
           ForEach(idle) { session in
             Text(session.title).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
               .padding(.vertical, 4).help(session.project)
@@ -74,7 +74,7 @@ struct Activity: View {
       }
       if options.limits && !report.limits.isEmpty {
         Divider()
-        Label("Лимиты", systemImage: "gauge.with.dots.needle.67percent").font(.title3.bold())
+        Label("Limits", systemImage: "gauge.with.dots.needle.67percent").font(.title3.bold())
         ForEach(report.limits) { limit in
           VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -89,7 +89,7 @@ struct Activity: View {
                 .accessibilityLabel(limit.name + " " + limit.label)
             }
             Text(limit.detail).foregroundStyle(
-              limit.detail.hasPrefix("нет квоты") ? .orange : .secondary
+              limit.detail.hasPrefix("no quota") ? .orange : .secondary
             )
             .font(.subheadline)
           }

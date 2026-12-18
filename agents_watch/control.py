@@ -7,51 +7,51 @@ from .events import FAILS, URL, result, runs
 from .text import clean_text
 
 STEPS = {
-    "commit": "Коммит",
-    "push": "Пуш",
+    "commit": "Commit",
+    "push": "Push",
     "pr": "Pull request",
-    "ci_start": "Ожидание CI",
-    "ci_pass": "CI пройден",
-    "ci_failed": "Ошибка CI",
-    "ci_skipped": "Нет CI",
-    "merge": "Слияние",
-    "deploy_start": "Выкладка",
-    "deployed": "Выложено",
-    "deploy_failed": "Сбой выкладки",
-    "deploy_skipped": "Без деплоя",
-    "smoke_failed": "Сбой smoke-теста",
-    "smoke_pass": "Smoke-тест пройден",
-    "rolled_back": "Откат выполнен",
-    "rollback_failed": "Откат не удался",
-    "package_merged": "Пакет объединён",
-    "start": "Запуск",
+    "ci_start": "Waiting for CI",
+    "ci_pass": "CI passed",
+    "ci_failed": "CI failed",
+    "ci_skipped": "CI skipped",
+    "merge": "Merge",
+    "deploy_start": "Deploying",
+    "deployed": "Deployed",
+    "deploy_failed": "Deployment failed",
+    "deploy_skipped": "Deployment skipped",
+    "smoke_failed": "Smoke test failed",
+    "smoke_pass": "Smoke test passed",
+    "rolled_back": "Rolled back",
+    "rollback_failed": "Rollback failed",
+    "package_merged": "Package merged",
+    "start": "Run",
 }
 ROLES = {
-    "architecture": "Архитектура",
-    "testability": "Тестируемость",
-    "dev": "Разработка",
-    "verify": "Проверка",
-    "audit": "Аудит",
+    "architecture": "Architecture",
+    "testability": "Testability",
+    "dev": "Development",
+    "verify": "Verification",
+    "audit": "Audit",
     "qa": "QA",
     "live": "QA",
-    "design": "Дизайн",
-    "ui-audit": "Дизайн",
-    "security": "Безопасность",
-    "correctness": "Корректность",
-    "style": "Стиль",
-    "plan": "План",
-    "review": "Ревью",
+    "design": "Design",
+    "ui-audit": "Design",
+    "security": "Security",
+    "correctness": "Correctness",
+    "style": "Style",
+    "plan": "Plan",
+    "review": "Review",
 }
 RESULT = {
-    "done": "Готово",
-    "unknown": "Нет вердикта",
-    "rejected": "Отклонено",
-    "failed": "Сбой",
-    "changes": "С правками",
-    "violation": "Нарушение",
-    "no quota": "Нет квоты",
-    "timeout": "Тайм-аут",
-    "running": "В работе",
+    "done": "Done",
+    "unknown": "No verdict",
+    "rejected": "Rejected",
+    "failed": "Failed",
+    "changes": "Changes requested",
+    "violation": "Policy violation",
+    "no quota": "No quota",
+    "timeout": "Timed out",
+    "running": "In progress",
 }
 
 
@@ -118,18 +118,18 @@ def describe(r):
     status = result(r)
     if r["kind"] == "integrate":
         if r.get("exit") in (3, 4):
-            return "Конфликт слияния"
-        return "Интеграция · " + RESULT[status]
+            return "Merge conflict"
+        return "Integration · " + RESULT[status]
     if r["kind"] == "ship":
         last = r["actions"][-1] if r["actions"] else ""
         if status == "running":
-            return STEPS.get(last, "Выпуск")
+            return STEPS.get(last, "Release")
         if status == "done":
-            return "Коммит пакета" if r.get("package") else STEPS.get(last, "Выпуск завершён")
+            return "Package commit" if r.get("package") else STEPS.get(last, "Released")
         if last in ("rollback_failed", "rolled_back", "ci_failed", "smoke_failed", "deploy_failed"):
             return STEPS[last]
-        return "Сбой выпуска · код " + str(r["exit"])
-    label = ROLES.get(r.get("lens", r.get("role")), "Запуск")
+        return "Release failed · exit code " + str(r["exit"])
+    label = ROLES.get(r.get("lens", r.get("role")), "Run")
     wording = r.get("verdict", "").upper() or RESULT[status]
     if status in FAILS and r.get("verdict") not in ("fail", "reject"):
         wording = RESULT[status]
@@ -139,12 +139,12 @@ def describe(r):
         if r.get(level)
     )
     cycle = (
-        f" · {ROLES[r['loop']]} · правка {r['round']}/3"
+        f" · {ROLES[r['loop']]} · fix {r['round']}/3"
         if r.get("round") and r.get("role") == "dev"
         else ""
     )
     if r.get("exhausted"):
-        cycle += " · 3 неудачных раунда"
+        cycle += " · 3 failed rounds"
     return f"{label} · {wording}{severity}{cycle}"
 
 
@@ -163,17 +163,17 @@ def attention(snapshot, all_runs, names):
             add(
                 "ask:" + g.key,
                 g.title,
-                "Нужно разрешение" if g.needs_input == "permission" else "Ждёт ответа",
+                "Approval required" if g.needs_input == "permission" else "Waiting for input",
             )
     for p in snapshot.progress:
-        if p.state == "Блокировка":
-            add("blocked:" + p.key, p.title, "Блокировка · " + p.current, 2)
+        if p.state == "Blocked":
+            add("blocked:" + p.key, p.title, "Blocked · " + p.current, 2)
     for k, ts in snapshot.quotas.items():
         if ts > now:
             add(
                 "quota:" + k,
                 k.capitalize(),
-                "Нет квоты до " + datetime.fromtimestamp(ts).strftime("%d.%m %H:%M"),
+                "No quota until " + datetime.fromtimestamp(ts).strftime("%d.%m %H:%M"),
                 0,
             )
     for k in ("codex", "claude"):
@@ -184,7 +184,7 @@ def attention(snapshot, all_runs, names):
                     add(
                         "limit:" + k + w.label,
                         k.capitalize(),
-                        f"Использовано {w.percent:.0f}% · {w.label}",
+                        f"{w.percent:.0f}% used · {w.label}",
                         1,
                     )
     latest = {}
@@ -200,14 +200,14 @@ def attention(snapshot, all_runs, names):
         desc = describe(r)
         if status in FAILS:
             if "rolled_back" in r["actions"]:
-                desc = "Сбой выпуска · откат выполнен"
+                desc = "Release failed · rolled back"
             if r.get("exhausted"):
-                desc = "Лимит исправлений · " + desc
+                desc = "Retry limit · " + desc
             add(r["run"], name, desc, 2)
         elif status == "unknown" or status == "changes":
             add(r["run"], name, desc, 1)
         elif status == "running" and age > 7200:
-            add(r["run"], name, "Нет события завершения более 2 часов", 1)
+            add(r["run"], name, "No completion event for over 2 hours", 1)
     # A quiet parent is actionable only with fresh dispatches and explicit unfinished work.
     plans = {p.key[8:]: p for p in snapshot.progress if p.key.startswith("session:")}
     packages = defaultdict(list)
@@ -215,27 +215,27 @@ def attention(snapshot, all_runs, names):
         packages[parent].append(child)
     for sid, p in plans.items():
         g = groups.get(sid)
-        if not g or g.children or g.needs_input or p.state in ("Готово", "Итог", "Блокировка"):
+        if not g or g.children or g.needs_input or p.state in ("Done", "Closed", "Blocked"):
             continue
         related = [r for r in all_runs if r.get("session") == sid]
         ids = packages.get(sid, [])
         if (
             ids
             and any(r.get("session") in ids for r in all_runs)
-            and all(c in plans and plans[c].state in ("Итог", "Готово") for c in ids)
+            and all(c in plans and plans[c].state in ("Closed", "Done") for c in ids)
         ):
             last = max(plans[c].updated for c in ids)
             if 300 < now - last < 86400 and not any(
                 r["started"] >= last and r["kind"] in ("ship", "integrate") for r in related
             ):
-                add("join:" + sid, g.title, "Дочерние сессии подвели итог · слияние не замечено", 1)
+                add("join:" + sid, g.title, "Child sessions finished · no merge detected", 1)
         elif (
             related
             and result(related[-1]) == "done"
             and 600 < now - related[-1]["ts"] < 14400
             and p.updated <= related[-1]["ts"]
         ):
-            add("stalled:" + sid, g.title, "План открыт · следующего запуска нет более 10 мин", 0)
+            add("stalled:" + sid, g.title, "Plan open · no new run for over 10 min", 0)
     return sorted(issues, key=lambda x: -x["severity"])
 
 
@@ -274,9 +274,9 @@ def forecast(snapshot):
                 continue
             seconds = (100 - w.percent) * (points[-1][0] - points[0][0]) / gain
             hint = (
-                "до сброса хватит"
+                "on track to last until reset"
                 if snapshot.now + seconds >= w.resets_at
-                else f"остаток ≈ {max(1, round(seconds / 60))} мин"
+                else f"≈ {max(1, round(seconds / 60))} min remaining"
             )
             forecasts.append(f"{provider.capitalize()} · {w.label} · {hint}")
     return forecasts
@@ -299,12 +299,12 @@ def family_tree(snapshot, all_runs):
         plan = plans.get(sid)
         rank = (
             0
-            if g.needs_input or (plan and plan.state == "Блокировка")
+            if g.needs_input or (plan and plan.state == "Blocked")
             else (
                 1
                 if g.children or not g.is_idle
                 else 2
-                if plan and plan.state not in ("Итог", "Готово")
+                if plan and plan.state not in ("Closed", "Done")
                 else 3
             )
         )
@@ -324,19 +324,19 @@ def family_tree(snapshot, all_runs):
         seen.add(sid)
         g = groups[sid]
         plan = plans.get(sid)
-        status = "В покое" if g.is_idle else "В работе"
+        status = "Idle" if g.is_idle else "In progress"
         if plan:
             status = (
                 plan.state + " · " + plan.current
-                if plan.state not in ("Итог", "Готово")
+                if plan.state not in ("Closed", "Done")
                 else plan.state
             )
         if g.needs_input:
-            status = "Ждёт ответа"
+            status = "Waiting for input"
         kids = children[sid]
         if kids:
-            complete = sum(c in plans and plans[c].state in ("Готово", "Итог") for c in kids)
-            status += f" · С итогом {complete}/{len(kids)}"
+            complete = sum(c in plans and plans[c].state in ("Done", "Closed") for c in kids)
+            status += f" · Closed {complete}/{len(kids)}"
         rows.append(dict(id=sid, title=g.title, level=depth, detail=status, owner=bool(kids)))
 
         def agents(nodes, level):
@@ -404,9 +404,7 @@ def factory_view(snapshot, history):
                 project=r["project"],
                 detail=info,
                 state=status,
-                label=describe(r)
-                if status != "unknown" or "exit" in r
-                else "Нет итогового события",
+                label=describe(r) if status != "unknown" or "exit" in r else "No final event",
                 worker=r["kind"] == "worker",
                 url=url,
                 checks=url + "/checks" if url else "",
@@ -444,7 +442,7 @@ def factory_view(snapshot, history):
                         time=e["ts"],
                         provider=e["event"].capitalize(),
                         project=project,
-                        title=names.get(sid) or project or "Сессия " + sid[:8],
+                        title=names.get(sid) or project or "Session " + sid[:8],
                         tokens=delta,
                     )
                 )
@@ -453,17 +451,17 @@ def factory_view(snapshot, history):
             if e["kind"] == "plan":
                 label += f" · {e.get('done', 0)}/{e.get('count', 0)}"
             elif e["kind"] == "input":
-                label = "Нужно разрешение" if label == "permission" else "Ждёт ответа"
+                label = "Approval required" if label == "permission" else "Waiting for input"
             else:
-                label = "Подчат · " + names.get(e.get("parent"), "родительская сессия")
+                label = "Child chat · " + names.get(e.get("parent"), "parent session")
             if e["kind"] in ("plan", "link") and (e["kind"], sid) not in observed:
                 observed.add((e["kind"], sid))
-                label = "Первый снимок · " + label
+                label = "First snapshot · " + label
             changes.append(
                 dict(
                     id=f"{e['ts']}-{i}",
                     time=e["ts"],
-                    title=names.get(sid, "Сессия " + sid[:8]),
+                    title=names.get(sid, "Session " + sid[:8]),
                     label=label,
                 )
             )

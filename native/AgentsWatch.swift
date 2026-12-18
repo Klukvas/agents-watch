@@ -23,7 +23,7 @@ struct AgentsWatch: App {
     .defaultLaunchBehavior(.presented)
     .commands {
       CommandGroup(replacing: .appSettings) {
-        Button("Настройки…") { monitor.showPreferences = true }.keyboardShortcut(",")
+        Button("Settings…") { monitor.showPreferences = true }.keyboardShortcut(",")
       }
     }
     MenuBarExtra {
@@ -32,7 +32,7 @@ struct AgentsWatch: App {
       let count = monitor.report?.count ?? 0
       let status = (monitor.report?.waiting ?? 0) > 0 ? "◆" : (count > 0 ? "●" : "○")
       let number = monitor.error ? "!" : monitor.report == nil ? "…" : count.formatted()
-      Text("\(status) \(number)").monospacedDigit().accessibilityLabel("Работают \(count)")
+      Text("\(status) \(number)").monospacedDigit().accessibilityLabel("Running \(count)")
     }.menuBarExtraStyle(.window)
   }
 }
