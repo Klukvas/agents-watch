@@ -1,0 +1,396 @@
+"""Reconstruct the last published checklist of each session. Never execute transcript content."""
+
+import json
+import os
+import re
+from dataclasses import dataclass, replace
+from datetime import datetime
+
+from .procs import ancestors, program_and_args
+from .statefs import read_json_file, write_json_atomic
+from .text import clean_text
+from .tree import OTHER_GROUP_KEY, iter_nodes
+
+INDEX = "plan-offsets-v2.json"
+MAX_LINE = 512 * 1024
+MAX_SCAN = 32 * 1024 * 1024
+MAX_STEPS = 64
+PLAN = "mcp__ccd_turn__update_plan"
+WRAP = "mcp__ccd_turn__wrap_up"
+ROUTE = ("Подготовка", "План", "Разработка", "Проверки", "Ревью", "QA", "Выпуск", "Отчёт")
+WORK = {"dev": 2, "verify": 3, "review": 4, "qa": 5, "ship": 6, "deploy": 6, "plan": 1}
+PHASES = (
+    ("Подготовка", r"setup|worktree|подготов|разведк|прочитать"),
+    ("План", r"план|\bplan(?:ner|ning)?\b"),
+    ("Интеграция", r"integrat|интеграц|сведени"),
+    ("Проверки", r"verif|проверк|проверить|checks|lint|typecheck"),
+    ("Ревью", r"review|ревью|аудит"),
+    ("QA", r"\bqa\b|live test|жив[а-я]+ провер"),
+    ("Выпуск", r"ship|коммит|commit|push|deploy|депло|merge|релиз|выпуск|слияни"),
+    ("Отчёт", r"report|отч[её]т"),
+    ("Разработка", r"implement|разработ|реализ|правк|исправ|developer|fix\b|доработ"),
+)
+
+
+def phase_name(label):
+    for name, pattern in PHASES:
+        if re.search(pattern, label, re.I):
+            return name
+    return ""
+
+
+@dataclass(frozen=True)
+class Progress:
+    key: str
+    title: str
+    steps: tuple
+    source: str
+    state: str
+    updated: float
+    live: str = ""
+
+    @property
+    def done(self):
+        return sum(status == "completed" for _, status in self.steps)
+
+    @property
+    def current(self):
+        if self.state == "Итог":
+            return "План закрыт"
+        if self.state == "Готово":
+            return "Все шаги выполнены"
+        active = [label for label, status in self.steps if status in ("in_progress", "blocked")]
+        if self.live:
+            return self.live
+        if active:
+            return " + ".join(phase_name(s) or s for s in active)
+        return "Следующий шаг"
+
+    def data(self):
+        return dict(
+            id=self.key,
+            title=self.title,
+            source=self.source,
+            state=self.state,
+            updated=self.updated,
+            current=self.current,
+            done=self.done,
+            steps=[
+                dict(id=i, title=name, status=status) for i, (name, status) in enumerate(self.steps)
+            ],
+        )
+
+
+def tools_in(line):
+    if b'"tool_use"' not in line:
+        return
+    try:
+        record = json.loads(line)
+        if record.get("type") != "assistant" or record.get("isSidechain"):
+            return
+        stamp = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00")).timestamp()
+        for call in record["message"]["content"]:
+            if not isinstance(call, dict) or call.get("type") != "tool_use":
+                continue
+            name, args = call.get("name"), call.get("input")
+            if not isinstance(args, dict):
+                continue
+            if name in (PLAN, WRAP) or (name == "Skill" and args.get("skill") == "factory"):
+                yield name, args, stamp, call.get("id")
+            elif name == "Bash" and re.search(
+                r'(?:^|[/\s])run-worker\.sh["\x27]?\s+(?:codex|cursor)\s+(dev|qa|verify|audit)\b',
+                str(args.get("command", "")),
+            ):
+                yield "worker", {}, stamp, call.get("id")
+    except (
+        ValueError,
+        KeyError,
+        AttributeError,
+        OSError,
+        TypeError,
+        RecursionError,
+        OverflowError,
+    ):
+        return
+
+
+def scan_offsets(handle, previous):
+    """Persist only positions in the journal. Nothing from a prompt or checklist is copied."""
+    st = os.fstat(handle.fileno())
+    size = st.st_size
+    if not (
+        isinstance(previous, dict)
+        and isinstance(previous.get("positions"), list)
+        and previous.get("inode") == st.st_ino
+        and type(previous.get("end")) is int
+        and 0 <= previous["end"] <= size
+        and (previous["end"] != size or previous.get("mtime") == st.st_mtime_ns)
+    ):
+        previous = {}
+    start = previous.get("end", 0)
+    found = list(previous.get("positions", []))
+    if start == size and previous:
+        return previous
+    if size - start > MAX_SCAN:
+        handle.seek(size - MAX_SCAN)
+        handle.readline(MAX_LINE)
+        found = []
+    else:
+        handle.seek(start)
+    partial = False
+    while handle.tell() < size:
+        offset = handle.tell()
+        line = handle.readline(min(MAX_LINE, size - offset))
+        if not line:
+            break
+        if not line.endswith(b"\n"):
+            if handle.tell() == size:
+                handle.seek(offset)
+                break
+            partial = True
+            continue
+        if (
+            not partial
+            and b"Started session " in line
+            and b'"tool_result"' in line
+            and b"session_id: local_" in line
+        ):
+            found.append(offset)
+        elif not partial and (
+            b'__update_plan"' in line
+            or b'__wrap_up"' in line
+            or b'"Skill"' in line
+            or b"run-worker.sh" in line
+        ):
+            if any(tools_in(line)):
+                found.append(offset)
+        elif not partial and b'"is_error"' in line and b'"tool_result"' in line:
+            if re.search(rb'"is_error"\s*:\s*true', line):
+                found.append(offset)
+        partial = False
+    return dict(inode=st.st_ino, mtime=st.st_mtime_ns, end=handle.tell(), positions=found[-256:])
+
+
+def replay(handle, index, links=None):
+    calls, failed = [], set()
+    for pos in index["positions"]:
+        if type(pos) is not int or not 0 <= pos < index["end"]:
+            continue
+        handle.seek(pos)
+        line = handle.readline(MAX_LINE)
+        if b'"tool_result"' in line and (b'"is_error"' in line or b"Started session " in line):
+            try:
+                row = json.loads(line)
+                if row.get("type") == "user":
+                    for part in row["message"]["content"]:
+                        if isinstance(part, dict) and part.get("is_error") is True:
+                            failed.add(part.get("tool_use_id"))
+                        elif (
+                            links is not None
+                            and isinstance(part, dict)
+                            and part.get("type") == "tool_result"
+                        ):
+                            for block in part.get("content", []):
+                                if isinstance(block, dict) and block.get("type") == "text":
+                                    m = re.match(
+                                        r"^Started session .+?\(session_id: (local_[0-9a-f-]{36})[,)]",
+                                        str(block.get("text", "")),
+                                    )
+                                    if m:
+                                        links.add(m[1])
+            except (TypeError, AttributeError, KeyError, ValueError, RecursionError):
+                continue
+        calls.extend(tools_in(line))
+    return [(name, args, stamp) for name, args, stamp, key in calls if key not in failed]
+
+
+def checklist(calls):
+    steps, stamp, wrapped, factory = [], 0, False, False
+    for name, args, at in calls:
+        if name == "Skill":
+            factory = True
+            if wrapped:
+                steps = []
+                wrapped = False
+        elif name == "worker":
+            factory = True
+        elif name == WRAP and steps:
+            wrapped, stamp = True, at
+        elif name == PLAN:
+            if "items" in args:
+                items = args["items"]
+                if not isinstance(items, list) or not 0 < len(items) <= MAX_STEPS:
+                    steps = []
+                    continue
+                replacement = []
+                for item in items:
+                    if not isinstance(item, dict) or not isinstance(item.get("content"), str):
+                        break
+                    status = item.get("status", "pending")
+                    if status not in ("pending", "completed", "in_progress", "blocked"):
+                        break
+                    replacement.append((clean_text(item["content"])[:220], status))
+                steps = replacement if len(replacement) == len(items) else []
+            elif steps:
+                if args.get("advance") is True:
+                    i = next((i for i, (_, s) in enumerate(steps) if s == "in_progress"), None)
+                    if i is not None:
+                        steps[i] = (steps[i][0], "completed")
+                    j = next((j for j, (_, s) in enumerate(steps) if s == "pending"), None)
+                    if j is not None:
+                        steps[j] = (steps[j][0], "in_progress")
+                done = args.get("done", [])
+                for idx in done if isinstance(done, list) else []:
+                    if type(idx) is int and 1 <= idx <= len(steps):
+                        steps[idx - 1] = (steps[idx - 1][0], "completed")
+                start = args.get("start")
+                if type(start) is int and 1 <= start <= len(steps):
+                    if steps[start - 1][1] == "completed":
+                        steps[start - 1 :] = [(title, "pending") for title, _ in steps[start - 1 :]]
+                    steps[start - 1] = (steps[start - 1][0], "in_progress")
+            wrapped, stamp = False, at
+    return tuple(steps), stamp, wrapped, factory
+
+
+def script_phases(rows, sessions):
+    owners = {s.pid: s.session_id for s in sessions}
+    by_pid = {r.pid: r for r in rows}
+    phases = {}
+    for row in rows:
+        path, args = program_and_args(row.command)
+        if not path.endswith(("/factory/scripts/ship.sh", "/factory/scripts/integrate.sh")):
+            continue
+        sid = next((owners[p.pid] for p in ancestors(row, by_pid) if p.pid in owners), None)
+        if sid:
+            phases[sid] = (
+                "Интеграция"
+                if path.endswith("integrate.sh")
+                else "Коммит пакета"
+                if "--commit-only" in args
+                else "Выпуск"
+            )
+    return phases
+
+
+def active_role(nodes, script):
+    if script:
+        return script
+    roles = []
+    for n in iter_nodes(nodes):
+        if n.children:
+            continue
+        if n.role in WORK:
+            label = ROUTE[WORK[n.role]]
+        elif n.role == "audit":
+            label = "Аудит"
+        elif n.node_id.startswith("sub:"):
+            label = phase_name(n.label)
+        else:
+            label = ""
+        if label and label not in roles:
+            roles.append(label)
+    return " + ".join(roles)
+
+
+def progress_for(group, calls, script="", now=0):
+    steps, stamp, wrapped, factory = checklist(calls)
+    live = active_role(group.children, script)
+    busy = bool(group.children or script or not group.is_idle)
+    if busy and (wrapped or (live and all(s == "completed" for _, s in steps))):
+        steps = ()
+    if steps and live == "Аудит":
+        # The same read-only role is used for planning, review and QA.
+        live = ""
+    if steps:
+        if all(s == "completed" for _, s in steps):
+            state = "Готово"
+        elif wrapped:
+            state = "Итог"
+        elif group.needs_input:
+            state = "Ждёт ответа"
+        elif any(s == "blocked" for _, s in steps):
+            state = "Блокировка"
+        else:
+            state = "В работе" if busy else "Пауза"
+        return Progress(
+            group.key,
+            group.title,
+            steps,
+            "Фабрика" if factory else "План сессии",
+            state,
+            stamp,
+            live if busy else "",
+        )
+    worker = any(
+        n.node_id.startswith("worker:") and n.role != "-" for n in iter_nodes(group.children)
+    )
+    if not live:
+        if busy and factory and not wrapped and calls and calls[-1][0] == "Skill":
+            live = "Подготовка"
+        else:
+            return None
+    if not (script or factory or worker):
+        return None
+    # A role is evidence of current work only. Earlier gates remain unconfirmed.
+    route = list(ROUTE)
+    if live == "Коммит пакета":
+        route[6] = live
+    if live == "Интеграция":
+        route[2:6] = [live, "Проверки после слияния"]
+    state = "Ждёт ответа" if group.needs_input else "В работе"
+    if live == "Аудит":
+        return Progress(
+            group.key, group.title, ((live, "in_progress"),), "Роль без плана", state, now, live
+        )
+    indices = [i for i, s in enumerate(route) if s in live.split(" + ")]
+    if not indices:
+        return None
+    steps = tuple(
+        (s, "in_progress" if i in indices else "unknown" if i < max(indices) else "pending")
+        for i, s in enumerate(route)
+    )
+    return Progress(group.key, group.title, steps, "Типовой маршрут", state, now, live)
+
+
+def collect_progress(
+    tree, transcripts, scripts, state_dir, now, save=False, relations=None, hosts=None
+):
+    path = os.path.join(state_dir, INDEX)
+    old = read_json_file(path, 2**20)
+    old = old if isinstance(old, dict) else {}
+    new, result = {}, []
+    for group in tree.groups:
+        sid = group.session_id
+        if group.key == OTHER_GROUP_KEY:
+            for child in group.children:
+                item = replace(group, key=child.node_id, children=(child,), title=child.label)
+                p = progress_for(item, [], now=now)
+                if p:
+                    result.append(p)
+            continue
+        if not sid:
+            continue
+        calls = []
+        if sid in transcripts:
+            try:
+                with open(transcripts[sid], "rb") as handle:
+                    new[sid] = scan_offsets(handle, old.get(sid))
+                    links = set()
+                    calls = replay(handle, new[sid], links)
+                    if relations is not None and hosts:
+                        for host in links:
+                            child = hosts.get(host)
+                            if child and child != sid:
+                                relations[child] = sid
+            except (OSError, ValueError, TypeError, KeyError, OverflowError):
+                pass
+        p = progress_for(group, calls, scripts.get(sid, ""), now)
+        if p:
+            result.append(p)
+    if save and new != old:
+        try:
+            write_json_atomic(path, new)
+        except OSError:
+            pass
+    rank = {"Ждёт ответа": 0, "Блокировка": 0, "В работе": 1, "Пауза": 2, "Итог": 3, "Готово": 4}
+    return tuple(sorted(result, key=lambda p: (rank[p.state], -p.updated, p.key)))

@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/
+*.app/
+*.dmg
+*.zip
+*.pkg
+*.sqlite*
+*.jsonl
+.env*
